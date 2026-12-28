@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>세션 상황판</title>
-<meta name="claude:search" content="이 컴퓨터에서 돌아가는 Claude Code 세션의 상태를 한눈에 보여 주는 작은 떠 있는 창입니다. 세션마다 작업 중, 답 필요, 새 답변을 색 점으로 표시하고, 끌어서 맨 위에 고정하거나 오른쪽으로 밀어 읽지 않음으로 표시할 수 있습니다. 메신저 대화 목록처럼 생긴 어두운 색 패널이며, 데스크톱 앱으로 설치해 화면 구석에 띄워 둡니다. 세션 현황판, 세션 모니터, 작업 표시줄 위젯.">
+<meta name="claude:search" content="이 컴퓨터에서 돌아가는 Claude Code 세션의 상태를 한눈에 보여 주는 작은 떠 있는 창입니다. 세션마다 작업 중은 회색 점, 확인할 세션은 노란 점으로 표시하고, 업체나 폴더 이름을 세션 이름 앞에 붙여 보여 주며, 끌어서 맨 위에 고정하거나 오른쪽으로 밀어 읽지 않음으로 표시할 수 있습니다. 메신저 대화 목록처럼 생긴 어두운 색 패널이며, 데스크톱 앱으로 설치해 화면 구석에 띄워 둡니다. 세션 현황판, 세션 모니터, 작업 표시줄 위젯.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "overlay", "notifications", "shortcuts", "menu-bar"]}</script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #1b1d21; --bg2: #282b31; --zone: #22252a; --rule: #32363d;
   --ink: #eceef1; --ink2: #a3a8b3;
-  --yel: #f5b83d; --gry: #8b919c; --grn: #5fb67c; --red: #e5674f; --org: #d97757; --prog: #8fa3bf;
+  --yel: #f5b83d; --gry: #8b919c; --red: #e5674f; --org: #d97757; --prog: #8fa3bf;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -77,7 +77,9 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .time { font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; }
 .grip { display: flex; color: var(--ink2); height: 16px; opacity: 0; }
 .row:hover .grip, .side:focus-visible .grip, .row.drag .grip, .float .grip { opacity: 1; }
-.av { position: relative; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--bg2); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; }
+.av { position: relative; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--bg2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; line-height: 16px; font-weight: 700; }
+.av.two { font-size: 12px; line-height: 14px; }
+.av .ln { display: block; white-space: nowrap; }
 .row:hover .av, .float .av { background: var(--rule); }
 .dot { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); }
 .zone .dot { border-color: var(--zone); }
@@ -85,9 +87,15 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .dot.work { animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .45; } }
 .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.t1 { font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t1 { font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t1 b { font-weight: 700; margin-right: 6px; }
+.t1 span { font-weight: 400; }
+.t1.solo span, .row.hot .t1 span { font-weight: 600; }
+.row.hot .t1.solo span { font-weight: 700; }
+.edit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; }
+.edit input { flex: 1; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--gry); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; user-select: text; }
+.edit input:focus { outline: 2px solid var(--yel); outline-offset: -1px; }
 .t2 { font-size: 13px; line-height: 18px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row.hot .t1 { font-weight: 700; }
 .row.hot .t2 { color: var(--ink); }
 .bar { display: flex; align-items: center; gap: 8px; height: 18px; }
 .bar > span:first-child { flex: 1; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; }
@@ -144,7 +152,7 @@ const CLAWD_RECTS = [[3,0,12,2],[3,2,2,2],[6,2,6,2],[13,2,2,2],[1,4,16,2],[3,6,1
 const CLAWD = `<svg width="36" height="20" viewBox="0 0 18 10" fill="#d97757" shape-rendering="crispEdges" aria-hidden="true">${CLAWD_RECTS.map(([x, y, w, hh]) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}"></rect>`).join('')}</svg>`;
 const GRIP = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.3"></circle><circle cx="10.5" cy="3.5" r="1.3"></circle><circle cx="5.5" cy="8" r="1.3"></circle><circle cx="10.5" cy="8" r="1.3"></circle><circle cx="5.5" cy="12.5" r="1.3"></circle><circle cx="10.5" cy="12.5" r="1.3"></circle></svg>';
 const DOC = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>';
-const COLORS = { need: 'var(--yel)', flag: 'var(--yel)', work: 'var(--gry)', new: 'var(--grn)' };
+const COLORS = { need: 'var(--yel)', flag: 'var(--yel)', work: 'var(--gry)', new: 'var(--yel)' };
 const LABELS = { need: '내 답이 필요함', flag: '읽지 않음으로 표시함', work: '작업 중', new: '새 답변', done: '읽음' };
 const MIN = 60000, DAY = 86400000;
 
@@ -161,17 +169,15 @@ function when(ts, now = Date.now()) {
   if (gap < 7) return ['일', '월', '화', '수', '목', '금', '토'][a.getDay()] + '요일';
   return `${a.getMonth() + 1}월 ${a.getDate()}일`;
 }
-function initials(title) {
-  const t = (title || '').trim();
-  if (!t) return '·';
-  if (/^[A-Za-z]/.test(t)) {
-    const words = t.split(/[\s\-_/.]+/).filter((w) => /^[A-Za-z0-9]/.test(w));
-    const caps = t.split(/\s/)[0].match(/[A-Z]/g) || [];
-    if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-    if (caps.length >= 2) return caps[0] + caps[1];
-    return t.slice(0, 2).toUpperCase();
-  }
-  return [...t][0];
+// 아이콘 칸에 넣을 글자: 묶음 이름(업체명이나 폴더명)의 앞부분을 한두 줄로 줄입니다.
+const WIDE = /[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af]/;
+function tile(label) {
+  const t = (label || '').trim(); if (!t) return ['·'];
+  const cut = (w) => [...w].slice(0, WIDE.test(w) ? 2 : 4).join('');
+  const words = t.split(/[\s\-_/.+·]+/).filter(Boolean);
+  if (words.length >= 2) return [cut(words[0]), cut(words[1])];
+  const c = [...t], n = WIDE.test(t) ? 2 : 4;
+  return c.length <= n ? [t] : [c.slice(0, n).join(''), c.slice(n, n * 2).join('')];
 }
 function plain(text) {
   return String(text || '').replace(/```[\s\S]*?```/g, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>|]+/g, '').replace(/^\s*[-•]\s+/gm, '').replace(/[ \t]+/g, ' ');
@@ -258,7 +264,7 @@ function parseTranscript(text) {
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
 const KEY = 'session-board.v1';
 const STATE_FILE = '~/.claude-board/state.json';
-const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, collapsed: false, baseline: Date.now() });
+const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, collapsed: false, baseline: Date.now() });
 const store = fresh();
 let desktop = null, fs = null, saveTimer = 0, demoMode = false;
 function loadLocal() { try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 저장소가 없어도 동작합니다 */ } }
@@ -351,7 +357,7 @@ function build(now) {
     const folder = cwd.split(/[\\/]/).filter(Boolean).pop() || '';
     const doneAt = state === 'busy' ? 0 : Math.max(L?.statusUpdatedAt || 0, s.lastTs || 0, L ? 0 : f?.mtime || 0);
     out.push({
-      id, cwd, title: s.title || folder || '이름 없는 세션', state, progress: s.progress || null,
+      id, cwd, folder, groupKey: cwd.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase(), title: s.title || '이름 없는 세션', state, progress: s.progress || null,
       preview: state === 'waiting' && !s.waitingAsk ? '확인을 기다리고 있습니다' : s.preview || '', ask: !!s.ask, since: L?.promptedAt || L?.statusUpdatedAt || 0,
       activity: Math.max(L?.statusUpdatedAt || 0, L?.promptedAt || 0, f?.mtime || 0), doneAt, arts: s.arts || [],
     });
@@ -367,7 +373,11 @@ function kindOf(vm) {
   if (vm.doneAt > (store.seen[vm.id] ?? store.baseline)) return vm.ask ? 'need' : 'new';
   return 'done';
 }
-const isYellow = (k) => k === 'need' || k === 'flag';
+const isYellow = (k) => k === 'need' || k === 'flag' || k === 'new';
+// 사용자가 고친 이름이 있으면 그것을 먼저 씁니다. 묶음 이름은 같은 폴더의 세션이 함께 씁니다.
+const nameOf = (vm) => store.names?.[vm.id] || vm.title;
+const labelOf = (vm) => store.labels?.[vm.groupKey] || vm.folder || '';
+const fullName = (vm) => { const l = labelOf(vm), n = nameOf(vm); return l && l !== n ? `${l} ${n}` : n; };
 function artifacts() {
   const map = new Map();
   for (const vm of sessions) for (const a of vm.arts || []) { const p = map.get(a.url); if (!p || a.ts > p.ts) map.set(a.url, { ...a, title: a.title || p?.title || null }); else if (!p.title && a.title) p.title = a.title; }
@@ -376,7 +386,7 @@ function artifacts() {
 
 // ───────── 그리기 ─────────
 const root = document.getElementById('app');
-let filter = 'all', dragging = false, renderQueued = false, lastClickBlock = 0;
+let filter = 'all', dragging = false, renderQueued = false, lastClickBlock = 0, editing = null;
 const dotEl = (kind) => kind === 'done' ? null : h('span', { class: 'dot' + (kind === 'work' ? ' work' : ''), role: 'img', 'aria-label': LABELS[kind], style: `background:${COLORS[kind]}` });
 function countChip(n, color, label) { return h('span', { class: 'count', role: 'img', 'aria-label': `${label} ${n}개` }, h('span', { class: 'cdot', style: `background:${color}` }), n); }
 function secondLine(vm, kind, now) {
@@ -389,14 +399,20 @@ function secondLine(vm, kind, now) {
 }
 function Row(vm, now) {
   const kind = kindOf(vm); const hot = kind !== 'done' && kind !== 'work';
+  const name = nameOf(vm), label = labelOf(vm), both = label && label !== name;
+  const lines = tile(label || name);
+  const av = h('span', { class: 'av' + (lines.length > 1 || [...lines[0]].length > 2 ? ' two' : '') }, lines.map((l) => h('span', { class: 'ln' }, l)), dotEl(kind));
+  const what = editing?.id === vm.id ? editing.what : null;
   const row = h('div', { class: 'row' + (hot ? ' hot' : ''), 'data-id': vm.id },
     h('div', { class: 'strip' }, h('i')),
-    h('div', { class: 'rowin' },
-      h('button', { class: 'main', type: 'button', title: vm.cwd || null, onclick: () => openRow(vm.id), onkeydown: (e) => rowKey(e, vm.id) },
-        h('span', { class: 'av' }, initials(vm.title), dotEl(kind)),
-        h('span', { class: 'tx' }, h('span', { class: 't1' }, vm.title), secondLine(vm, kind, now))),
-      h('button', { class: 'side', type: 'button', 'aria-label': `${vm.title}: 끌어서 고정하거나 오른쪽으로 밀어 읽지 않음으로 표시`, onkeydown: (e) => rowKey(e, vm.id) },
-        h('span', { class: 'time' }, when(vm.activity, now)), h('span', { class: 'grip', html: GRIP }))));
+    what
+      ? h('div', { class: 'rowin' }, h('div', { class: 'edit' }, av,
+        h('input', { type: 'text', value: what === 'label' ? label : name, maxlength: 60, 'aria-label': what === 'label' ? '묶음 이름' : '세션 이름', onkeydown: editKey, onblur: (e) => commitEdit(e.target.value), onpointerdown: (e) => e.stopPropagation() })))
+      : h('div', { class: 'rowin' },
+        h('button', { class: 'main', type: 'button', title: vm.cwd || null, onclick: () => openRow(vm.id), onkeydown: (e) => rowKey(e, vm.id), ondblclick: (e) => startEdit(vm.id, e.target.closest('b') ? 'label' : 'name') },
+          av, h('span', { class: 'tx' }, h('span', { class: 't1' + (both ? '' : ' solo') }, both ? h('b', {}, label) : null, h('span', {}, name)), secondLine(vm, kind, now))),
+        h('button', { class: 'side', type: 'button', 'aria-label': `${fullName(vm)}: 끌어서 고정하거나 오른쪽으로 밀어 읽지 않음으로 표시`, onkeydown: (e) => rowKey(e, vm.id) },
+          h('span', { class: 'time' }, when(vm.activity, now)), h('span', { class: 'grip', html: GRIP }))));
   row.addEventListener('pointerdown', (e) => startDrag(e, row, vm.id));
   row.addEventListener('contextmenu', (e) => rowMenu(e, vm.id));
   return row;
@@ -414,7 +430,7 @@ function view() {
   return { now, pins: pins.filter(keep), rest: rest.filter(keep), yellow, gray, arts: artifacts() };
 }
 function Pill(v) {
-  return h('button', { class: 'pill', type: 'button', 'aria-label': '상황판 펼치기', onclick: toggle }, h('span', { html: CLAWD, style: 'display:flex' }), countChip(v.yellow, 'var(--yel)', '내 답이 필요한 세션'), countChip(v.gray, 'var(--gry)', '작업 중인 세션'));
+  return h('button', { class: 'pill', type: 'button', 'aria-label': '상황판 펼치기', onclick: toggle }, h('span', { html: CLAWD, style: 'display:flex' }), countChip(v.yellow, 'var(--yel)', '확인할 세션'), countChip(v.gray, 'var(--gry)', '작업 중인 세션'));
 }
 function Panel(v) {
   const tab = (key, label, inner) => h('button', { class: 'tab', type: 'button', 'aria-pressed': String(filter === key), 'aria-label': label, onclick: () => { filter = filter === key && key !== 'all' ? 'all' : key; render(); } }, h('span', {}, inner));
@@ -431,14 +447,14 @@ function Panel(v) {
     h('div', { class: 'top', oncontextmenu: appMenu },
       h('button', { class: 'clawd', type: 'button', 'aria-label': '상황판 접기', html: CLAWD, onclick: toggle }),
       tab('all', '모든 세션', '전체'),
-      tab('need', `내 답이 필요한 세션 ${v.yellow}개`, [cdot('var(--yel)'), v.yellow]),
+      tab('need', `확인할 세션 ${v.yellow}개`, [cdot('var(--yel)'), v.yellow]),
       tab('work', `작업 중인 세션 ${v.gray}개`, [cdot('var(--gry)'), v.gray]),
       h('div', { class: 'fill' })),
     zone, list, arts);
 }
 let mount = root, lastView = null;
 function render() {
-  if (dragging) { renderQueued = true; return; }
+  if (dragging || (editing && document.querySelector('.edit input'))) { renderQueued = true; return; }
   const v = lastView = view();
   const scroll = document.getElementById('list')?.scrollTop || 0;
   const focusId = document.activeElement?.closest?.('.row')?.dataset.id; const focusSide = document.activeElement?.classList?.contains('side');
@@ -462,8 +478,27 @@ function toggleFlag(id) {
   if (store.flags[id]) { delete store.flags[id]; store.seen[id] = Date.now(); } else store.flags[id] = true;
   save();
 }
+// 이름 고치기: 세션 이름은 그 세션에만, 묶음 이름은 같은 폴더의 모든 세션에 적용됩니다. 비우면 원래 이름으로 돌아갑니다.
+function startEdit(id, what) {
+  editing = { id, what }; render();
+  const input = document.querySelector('.edit input'); input?.focus(); input?.select();
+}
+function commitEdit(value) {
+  if (!editing) return;
+  const { id, what } = editing; editing = null;
+  const vm = sessions.find((x) => x.id === id), v = String(value || '').trim();
+  if (vm && what === 'name') { if (!v || v === vm.title) delete store.names[id]; else store.names[id] = v; }
+  if (vm && what === 'label') { if (!v || v === vm.folder) delete store.labels[vm.groupKey]; else store.labels[vm.groupKey] = v; }
+  save(); render();
+}
+function editKey(e) {
+  e.stopPropagation();
+  if (e.key === 'Enter') e.target.blur();
+  else if (e.key === 'Escape') { editing = null; render(); }
+}
 function rowKey(e, id) {
-  if (e.key === 'p' || e.key === 'P') { setPin(id, store.pins.includes(id) ? null : 0); render(); }
+  if (e.key === 'F2') { e.preventDefault(); startEdit(id, e.shiftKey ? 'label' : 'name'); }
+  else if (e.key === 'p' || e.key === 'P') { setPin(id, store.pins.includes(id) ? null : 0); render(); }
   else if (e.key === 'u' || e.key === 'U') { toggleFlag(id); render(); }
 }
 async function rowMenu(e, id) {
@@ -473,10 +508,13 @@ async function rowMenu(e, id) {
   desktop.Menu.popup([
     { label: pinned ? '고정 해제' : '맨 위에 고정', click: () => { setPin(id, pinned ? null : 0); render(); } },
     { label: store.flags[id] ? '읽음으로 표시' : '읽지 않음으로 표시', click: () => { toggleFlag(id); render(); } },
+    { type: 'separator' },
+    { label: '세션 이름 바꾸기', click: () => startEdit(id, 'name') },
+    { label: '묶음 이름 바꾸기', click: () => startEdit(id, 'label') },
   ]).catch(() => {});
 }
 function startDrag(e, row, id) {
-  if (e.button !== 0 || dragging) return;
+  if (e.button !== 0 || dragging || editing) return;
   const pinned = store.pins.includes(id);
   const rowin = row.querySelector('.rowin'), strip = row.querySelector('.strip');
   const x0 = e.clientX, y0 = e.clientY; const r0 = row.getBoundingClientRect();
@@ -569,7 +607,7 @@ function iconPng(size, dotColor) {
 function updateTray(v) {
   if (!canTray) return;
   const key = v.yellow + ':' + v.gray; if (key === lastTray) return; lastTray = key;
-  desktop.tray.set({ icon: iconPng(64, v.yellow ? '#f5b83d' : null), iconIsTemplate: false, toolTip: `답 필요 ${v.yellow} · 작업 중 ${v.gray}`, click: () => desktop.window.show().catch(() => {}) }).catch(() => { canTray = false; });
+  desktop.tray.set({ icon: iconPng(64, v.yellow ? '#f5b83d' : null), iconIsTemplate: false, toolTip: `확인할 세션 ${v.yellow} · 작업 중 ${v.gray}`, click: () => desktop.window.show().catch(() => {}) }).catch(() => { canTray = false; });
 }
 const prevKind = new Map(); const prevArt = new Map(); let primed = false;
 function notifyChanges() {
@@ -577,8 +615,8 @@ function notifyChanges() {
   for (const vm of sessions) {
     const k = kindOf(vm), was = prevKind.get(vm.id); prevKind.set(vm.id, k);
     if (!was || was === k) continue;
-    if (k === 'need' && was !== 'flag') say(`${vm.title}: 답이 필요합니다. ${vm.preview || ''}`);
-    else if (k === 'new' && (was === 'work' || was === 'need')) say(`${vm.title}: 답변이 도착했습니다. ${vm.preview || ''}`);
+    if (k === 'need' && was !== 'flag') say(`${fullName(vm)}: 답이 필요합니다. ${vm.preview || ''}`);
+    else if (k === 'new' && (was === 'work' || was === 'need')) say(`${fullName(vm)}: 답변이 도착했습니다. ${vm.preview || ''}`);
   }
   for (const a of artifacts()) { const was = prevArt.get(a.url); prevArt.set(a.url, a.ts); if (was && a.ts > was) say(`아티팩트가 고쳐졌습니다: ${a.title || a.url}`); }
   primed = true;
@@ -668,14 +706,14 @@ function startDemo(installState) {
   demoMode = true; Object.assign(store, fresh(), { baseline: now - 6 * 60 * MIN, pins: ['d1', 'd2'] });
   const art = (id, title, ts) => ({ url: 'https://claude.ai/artifact/' + id, title, ts });
   sessions = [
-    { id: 'd1', title: '시장 조사 보고서', state: 'idle', preview: '창고 요건은 기관에 질의하기로 했습니다', ask: false, activity: m(1500), doneAt: m(1500), arts: [] },
-    { id: 'd2', title: 'Website Redesign', state: 'busy', progress: { done: 3, total: 7 }, activity: m(2), since: m(9), doneAt: 0, arts: [art('demoA', '랜딩 페이지 시안', m(1))] },
-    { id: 'd3', title: '변경 신청서 작성', state: 'waiting', preview: '구성품을 추가할까요?', ask: true, activity: m(0.2), doneAt: m(0.2), arts: [] },
-    { id: 'd4', title: 'Review Reply', state: 'idle', preview: '답변 초안이 준비됐습니다', ask: false, activity: m(8), doneAt: m(8), arts: [] },
-    { id: 'd5', title: 'Data Cleanup', state: 'busy', progress: { done: 5, total: 6 }, activity: m(12), since: m(30), doneAt: 0, arts: [] },
-    { id: 'd6', title: '업무일지', state: 'idle', preview: '메일 8통을 처리했습니다', ask: false, activity: m(400), doneAt: m(400), arts: [art('demoB', '업무 현황', m(400))] },
-    { id: 'd7', title: '규격 점검표', state: 'off', preview: '점검표 파일을 만들었습니다', ask: false, activity: m(1400), doneAt: m(1400), arts: [art('demoC', '규격 점검표', m(1400))] },
-    { id: 'd8', title: '견적서 초안', state: 'off', preview: '초안을 보냈습니다', ask: false, activity: m(2900), doneAt: m(2900), arts: [] },
+    { id: 'd1', folder: '가나메디', groupKey: '가나메디', title: '시장 조사 보고서', state: 'idle', preview: '창고 요건은 기관에 질의하기로 했습니다', ask: false, activity: m(1500), doneAt: m(1500), arts: [] },
+    { id: 'd2', folder: 'NAMI', groupKey: 'nami', title: 'Website Redesign', state: 'busy', progress: { done: 3, total: 7 }, activity: m(2), since: m(9), doneAt: 0, arts: [art('demoA', '랜딩 페이지 시안', m(1))] },
+    { id: 'd3', folder: '다라덴탈', groupKey: '다라덴탈', title: '변경 신청서 작성', state: 'waiting', preview: '구성품을 추가할까요?', ask: true, activity: m(0.2), doneAt: m(0.2), arts: [] },
+    { id: 'd4', folder: '다라덴탈', groupKey: '다라덴탈', title: 'Review Reply', state: 'idle', preview: '답변 초안이 준비됐습니다', ask: false, activity: m(8), doneAt: m(8), arts: [] },
+    { id: 'd5', folder: '가나메디', groupKey: '가나메디', title: 'Data Cleanup', state: 'busy', progress: { done: 5, total: 6 }, activity: m(12), since: m(30), doneAt: 0, arts: [] },
+    { id: 'd6', folder: 'NAMI', groupKey: 'nami', title: '업무일지', state: 'idle', preview: '메일 8통을 처리했습니다', ask: false, activity: m(400), doneAt: m(400), arts: [art('demoB', '업무 현황', m(400))] },
+    { id: 'd7', folder: '가나메디', groupKey: '가나메디', title: '규격 점검표', state: 'off', preview: '점검표 파일을 만들었습니다', ask: false, activity: m(1400), doneAt: m(1400), arts: [art('demoC', '규격 점검표', m(1400))] },
+    { id: 'd8', folder: '사내', groupKey: '사내', title: '견적서 초안', state: 'off', preview: '초안을 보냈습니다', ask: false, activity: m(2900), doneAt: m(2900), arts: [] },
   ];
   const wrap = h('div', { class: 'demo-wrap' });
   const text = installState === 'installed' ? '이 컴퓨터에 이미 앱으로 설치되어 있습니다. 옆의 화면은 예시 데이터로 그린 모습입니다.'
