@@ -125,7 +125,10 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .fold span { flex: 1; }
 .row.cas { animation: drop .3s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes drop { from { opacity: 0; transform: translateY(-16px); } }
-.toast { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; padding: 10px 12px; border-radius: 10px; background: #33373f; font-size: 13px; line-height: 19px; box-shadow: 0 8px 20px rgba(8, 10, 14, .5); user-select: text; }
+.toast { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; padding: 10px 12px; border-radius: 10px; background: #33373f; font-size: 13px; line-height: 19px; box-shadow: 0 8px 20px rgba(8, 10, 14, .5); user-select: text; display: flex; align-items: center; gap: 12px; }
+.toast span { flex: 1; min-width: 0; }
+.toast button { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--blu); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.toast button:hover { filter: brightness(1.12); }
 .float { position: fixed; z-index: 10; border-radius: 12px; overflow: hidden; pointer-events: none; transform-origin: 0 0; box-shadow: 0 10px 24px rgba(8, 10, 14, .5); cursor: grabbing; }
 .float .strip { display: none; }
 
@@ -528,7 +531,7 @@ function Panel(v) {
       tab('need', `내 답이 필요한 세션 ${v.yellow}개`, [cdot('var(--yel)'), v.yellow]),
       tab('work', `작업 중인 세션 ${v.gray}개`, [cdot('var(--gry)'), v.gray]),
       h('div', { class: 'fill' })),
-    zone, list, arts, toastText ? h('div', { class: 'toast', role: 'status' }, toastText) : null,
+    zone, list, arts, toastText ? h('div', { class: 'toast', role: 'status' }, h('span', {}, toastText), toastAct ? h('button', { type: 'button', onclick: () => { const run = toastAct.run; toastText = ''; toastAct = null; render(); run(); } }, toastAct.label) : null) : null,
     demoMode ? null : ['b', 'l', 'bl'].map((edge) => h('div', { class: 'rz rz-' + edge, onpointerdown: (e) => startResize(e, edge), ondblclick: () => { store.size = null; save(); applySize(); render(); } })));
 }
 let mount = root, lastView = null;
@@ -545,7 +548,8 @@ function render() {
 
 // ───────── 누르기, 고정, 읽지 않음 ─────────
 let openTimer = 0;
-function toast(text) { toastText = String(text).slice(0, 200); render(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastText = ''; render(); }, 6000); }
+let toastAct = null;
+function toast(text, act = null) { toastText = String(text).slice(0, 200); toastAct = act; render(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastText = ''; toastAct = null; render(); }, act ? 30000 : 6000); }
 function openRow(id) {
   if (Date.now() - lastClickBlock < 250) return;
   store.seen[id] = Date.now(); delete store.flags[id]; save(); render();
@@ -616,12 +620,25 @@ async function openSession(id) {
       r = e.code === 0 ? { code: 0, out: '' } : { error: lastLine(e.stderr) || r.error };
     }
     openInfo = `code=${r.code ?? '-'} timeout=${!!r.timeout} error=${r.error ? 'y' : 'n'} out=${lastLine(r.out).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '<id>')}`;
+    if (!r.error && r.code !== 0 && /auth login|signing in|sign in|not logged in/i.test(r.out || '')) {
+      needLogin = true;
+      return toast('세션을 열려면 Claude Code 명령줄 도구에 한 번 로그인해야 합니다. Claude 앱과 같은 계정으로 로그인해 주십시오.', platform === 'win32' ? { label: '로그인 창 열기', run: openLogin } : null);
+    }
     if (r.error) fail(lastLine(r.error));
     else if (r.timeout) fail('응답이 없어 중단했습니다. ' + lastLine(r.out));
     else if (r.code !== 0) fail(lastLine(r.out) || `종료 코드 ${r.code}`);
   } catch (err) { fail(lastLine(err?.message || err)); }
 }
-let openInfo = '';
+let openInfo = '', needLogin = false;
+// 눈에 보이는 명령 창을 열어 `claude auth login` 을 실행합니다. 로그인 자체는 사용자가 브라우저에서 직접 합니다.
+async function openLogin() {
+  try {
+    const cmd = await findClaude(); if (!cmd || platform !== 'win32') return toast('로그인 창을 열지 못했습니다. 터미널에서 claude auth login 을 실행해 주십시오.');
+    const r = await desktop.childProcess.exec(`start "Claude login" cmd /k "${cmd.startsWith('"') ? cmd : `"${cmd}"`} auth login"`, { timeout: 15000 });
+    if (r.code !== 0) return toast('로그인 창을 열지 못했습니다.');
+    toast('열린 명령 창의 안내대로 로그인한 뒤, 세션 줄을 다시 눌러 주십시오.');
+  } catch (err) { toast('로그인 창을 열지 못했습니다. ' + String(err?.message || err).slice(0, 100)); }
+}
 // 아티팩트는 브라우저 대신 Claude 앱으로 넘깁니다(claude:// 주소). 주소 모양이 정해진 것과 다르면 평소처럼 브라우저로 엽니다.
 const ART_LINK = /^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+$/;
 function openArtifact(a, e) {
@@ -898,6 +915,7 @@ async function appMenu(e) {
     { label: store.showAuto ? '예약 실행 세션 숨기기' : '예약 실행 세션도 보이기', click: () => { store.showAuto = !store.showAuto; save(); scanAt = 0; tick(); } },
     { label: '숨긴 묶음 모두 보이기', enabled: Object.keys(store.hidden || {}).length > 0, click: () => { store.hidden = {}; save(); tick(); } },
     { type: 'separator' },
+    { label: 'Claude Code 명령줄 로그인', enabled: platform === 'win32', click: openLogin },
     { label: '진단 파일 만들기', click: () => diagnose().catch((err) => toast('진단 파일을 만들지 못했습니다. ' + (err?.message || err))) },
     { label: '권한 설정', click: () => desktop.permissions.manage().catch(() => {}) },
   ]).catch(() => {});
