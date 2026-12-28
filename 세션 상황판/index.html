@@ -234,7 +234,7 @@ function artKeys(input) {
   return { keys, url };
 }
 function parseTranscript(text) {
-  let custom = null, ai = null, summary = null, firstUser = null, lastPrompt = null, lastAsst = null, cwd = null, lastTs = 0;
+  let custom = null, ai = null, summary = null, firstUser = null, lastPrompt = null, lastAsst = null, cwd = null, lastTs = 0, talkTs = 0;
   let todos = null; const created = new Map(); const taskDone = new Set(); const taskGone = new Set();
   const pending = new Map(); const artCalls = new Map(); const slugTitle = new Map(); const arts = new Map(); const keyUrl = new Map();
   const isPrompt = (s) => s && !s.startsWith('<') && !s.startsWith('[Request interrupted') && !s.startsWith('Stop hook feedback') && !s.startsWith('This session is being continued');
@@ -255,6 +255,7 @@ function parseTranscript(text) {
       case 'last-prompt': if (!lastPrompt && typeof e.lastPrompt === 'string' && isPrompt(e.lastPrompt.trim())) lastPrompt = e.lastPrompt.trim(); break;
       case 'user': {
         const c = e.message?.content;
+        if (ts && !e.isMeta && !e.isCompactSummary && (Array.isArray(c) || (typeof c === 'string' && isPrompt(c.trim())))) talkTs = ts;
         if (typeof c === 'string') { if (!e.isMeta && !e.isCompactSummary && isPrompt(c.trim()) && !firstUser) firstUser = c.trim(); break; }
         if (!Array.isArray(c)) break;
         for (const b of c) {
@@ -278,6 +279,7 @@ function parseTranscript(text) {
       }
       case 'assistant': {
         const c = e.message?.content; if (!Array.isArray(c)) break;
+        if (ts) talkTs = ts;
         for (const b of c) {
           if (b?.type === 'text' && b.text?.trim()) lastAsst = b.text;
           if (b?.type !== 'tool_use') continue;
@@ -303,7 +305,7 @@ function parseTranscript(text) {
   const pv = question ? { preview: String(question.input?.questions?.[0]?.question || '질문이 있습니다').slice(0, 120), ask: true } : previewOf(lastAsst);
   const short = (t) => t ? plain(t).split('\n').map((x) => x.trim()).find(Boolean)?.slice(0, 40) || null : null;
   const title = custom || ai || summary || short(firstUser) || short(lastPrompt);
-  return { title, cwd, preview: pv.preview, ask: pv.ask, waitingAsk: !!question, progress, arts: [...arts.values()], lastTs };
+  return { title, cwd, preview: pv.preview, ask: pv.ask, waitingAsk: !!question, progress, arts: [...arts.values()], lastTs: talkTs || lastTs };
 }
 
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
@@ -420,11 +422,13 @@ function build(now) {
     const folder = cwd.split(/[\\/]/).filter(Boolean).pop() || '';
     const groupKey = cwd.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
     if (store.hidden?.[groupKey] || (!store.showAuto && AUTO_FOLDER.test(folder))) continue;
-    const doneAt = state === 'busy' ? 0 : Math.max(L?.statusUpdatedAt || 0, s.lastTs || 0, L ? 0 : f?.mtime || 0);
+    // 앱을 다시 열면 기록 파일과 등록 파일의 시각이 함께 바뀌므로, 실제 대화가 오간 시각을 먼저 씁니다.
+    const talk = s.lastTs || 0, moving = state === 'busy' || state === 'waiting';
+    const doneAt = state === 'busy' ? 0 : talk || Math.max(L?.statusUpdatedAt || 0, L ? 0 : f?.mtime || 0);
     out.push({
       id, cwd, folder, groupKey, helpers: state === 'busy' ? subs.get(id)?.running || 0 : 0, title: s.title || (typeof L?.name === 'string' && L.name.trim().slice(0, 60)) || '이름 없는 세션', state, progress: s.progress || null,
       preview: state === 'waiting' && !s.waitingAsk ? '확인을 기다리고 있습니다' : s.preview || '', ask: !!s.ask, since: L?.promptedAt || L?.statusUpdatedAt || 0,
-      activity: Math.max(L?.statusUpdatedAt || 0, L?.promptedAt || 0, f?.mtime || 0), doneAt, arts: s.arts || [],
+      activity: moving ? Math.max(L?.statusUpdatedAt || 0, L?.promptedAt || 0, talk) : talk || L?.promptedAt || f?.mtime || 0, doneAt, arts: s.arts || [],
     });
   }
   return out;
@@ -585,17 +589,39 @@ async function findClaude() {
   }
   return null;
 }
+// --desktop 은 터미널에서만 돌아가므로, 보이지 않는 터미널을 하나 열어 그 안에서 실행하고 끝나기를 기다립니다.
+function runInTerminal(file, args, ms = 25000) {
+  return new Promise((resolve) => {
+    let out = '', done = false, timer = 0;
+    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); resolve({ out, ...r }); };
+    let p; try { p = desktop.pty.spawn(file, args, { cols: 160, rows: 30 }); } catch (err) { return finish({ error: String(err?.message || err) }); }
+    timer = setTimeout(() => { p.kill().catch(() => {}); finish({ timeout: true }); }, ms);
+    p.onData((d) => { out = (out + d).slice(-4000); });
+    p.onExit((e) => finish({ code: e?.exitCode ?? null }));
+    p.onError((err) => finish({ error: String(err?.message || err) }));
+  });
+}
 async function openSession(id) {
   if (demoMode || !desktop?.childProcess) return;
   if (!UUID.test(id)) return toast('이 세션은 번호 형식이 달라 열 수 없습니다.');
-  const clean = (t) => String(t || '').replace(/\uFFFD+/g, '').trim().split('\n')[0].slice(0, 120);
+  const lastLine = (t) => String(t || '').replace(/\x1b\][^\x07]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[ -\/]*[@-~]|\uFFFD+/g, '').split(/[\r\n]+/).map((x) => x.trim()).filter(Boolean).pop()?.slice(0, 160) || '';
+  const fail = (why) => toast('Claude에서 세션을 열지 못했습니다. ' + why);
   try {
     const cmd = await findClaude();
     if (!cmd) return toast('Claude Code 실행 파일을 찾지 못해 세션을 열 수 없습니다. 윗줄을 오른쪽 클릭해 진단 파일을 만들어 보내 주시면 위치를 찾겠습니다.');
-    const r = await desktop.childProcess.exec(utf8(`${cmd} --desktop --resume ${id}`), { timeout: 20000 });
-    if (r.code !== 0) toast('Claude에서 세션을 열지 못했습니다. ' + (clean(r.stderr) || clean(r.stdout) || `종료 코드 ${r.code}`));
-  } catch (err) { toast('Claude에서 세션을 열지 못했습니다. ' + clean(err?.message || err)); }
+    const file = cmd.startsWith('"') ? cmd.slice(1, -1) : cmd;
+    let r = desktop.pty?.spawn ? await runInTerminal(file, ['--desktop', '--resume', id]) : { error: '터미널 기능 없음' };
+    if (r.error && platform === 'win32') { // 터미널을 못 열면 작은 명령 창을 띄워 그 안에서 실행합니다
+      const e = await desktop.childProcess.exec(`start "" /min cmd /c "${cmd} --desktop --resume ${id}"`, { timeout: 15000 });
+      r = e.code === 0 ? { code: 0, out: '' } : { error: lastLine(e.stderr) || r.error };
+    }
+    openInfo = `code=${r.code ?? '-'} timeout=${!!r.timeout} error=${r.error ? 'y' : 'n'} out=${lastLine(r.out).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '<id>')}`;
+    if (r.error) fail(lastLine(r.error));
+    else if (r.timeout) fail('응답이 없어 중단했습니다. ' + lastLine(r.out));
+    else if (r.code !== 0) fail(lastLine(r.out) || `종료 코드 ${r.code}`);
+  } catch (err) { fail(lastLine(err?.message || err)); }
 }
+let openInfo = '';
 // 아티팩트는 브라우저 대신 Claude 앱으로 넘깁니다(claude:// 주소). 주소 모양이 정해진 것과 다르면 평소처럼 브라우저로 엽니다.
 const ART_LINK = /^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+$/;
 function openArtifact(a, e) {
@@ -886,6 +912,7 @@ async function diagnose() {
   await safe('창 위치', () => desktop.window.getBounds());
   await safe('화면', async () => (await desktop.screen.getAllDisplays()).map((d) => ({ bounds: d.bounds, workArea: d.workArea, scaleFactor: d.scaleFactor })));
   await safe('claude 명령', async () => { const cmd = await findClaude(); if (!cmd) return '찾지 못함'; const r = await desktop.childProcess.exec(utf8(`${cmd} --version`), { timeout: 15000 }); return { 찾은곳: claudeFrom, code: r.code, out: (r.stdout || r.stderr).trim().slice(0, 60) }; });
+  out.push(`마지막 세션 열기 결과: ${openInfo || '-'}`);
   out.push(`등록 파일에 적힌 Claude Code 판: ${[...new Set([...live.values()].map((L) => L.version).filter(Boolean))].join(', ') || '-'}`);
   out.push('[폴더]');
   const tryDir = async (p) => { try { const d = await fs.readdir(p); return `${p}: 항목 ${d.length}개`; } catch (err) { return `${p}: ${String(err?.message || err).slice(0, 80)}`; } };
