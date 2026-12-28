@@ -35,17 +35,21 @@ body.demo #app { height: auto; }
 
 /* 접힌 알약 */
 .pill {
-  display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 18px 0 12px;
+  display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 10px 0 4px;
   border-radius: 22px; background: rgba(27, 29, 33, .62); border: 1px solid rgba(120, 126, 138, .35); transition: background .15s ease-out;
   font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+  app-region: drag; cursor: grab; /* 알약의 캐릭터 밖 부분을 끌면 창이 움직입니다 */
 }
-.pill:hover, .pill:focus-visible { background: rgba(27, 29, 33, .96); }
+.pill:hover, .pill:has(.pgo:hover), .pill:has(.pgo:focus-visible) { background: rgba(27, 29, 33, .96); }
+.pgo { width: 44px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; app-region: no-drag; }
+.pgo:hover { background: rgba(255, 255, 255, .08); }
+.pill .grip { opacity: .7; }
 .count { display: flex; align-items: center; gap: 7px; }
 .cdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 
 /* 펼친 패널 */
 .panel {
-  width: 360px; height: 100%; display: flex; flex-direction: column;
+  width: var(--pw, 360px); height: 100%; display: flex; flex-direction: column;
   position: relative; background: var(--bg); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden;
 }
 body.framed .panel { border: 0; border-radius: 0; width: 100%; }
@@ -90,8 +94,14 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .dot.work { animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .45; } }
 .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.t1 { font-size: 14px; line-height: 20px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t1 .gl { color: var(--ink2); font-weight: 400; margin-right: 7px; }
+.t1 { display: flex; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 400; white-space: nowrap; }
+.t1 .gl { flex: 0 1 auto; max-width: 44%; overflow: hidden; text-overflow: ellipsis; color: var(--ink2); margin-right: 7px; }
+.t1 .nm { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rz { position: absolute; z-index: 6; app-region: no-drag; touch-action: none; }
+.rz-b { left: 14px; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.rz-l { left: 0; top: 16px; bottom: 14px; width: 7px; cursor: ew-resize; }
+.rz-bl { left: 0; bottom: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+.rz:hover, .rz.on { background: rgba(37, 125, 224, .5); }
 .edit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; }
 .edit input { flex: 1; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--gry); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; user-select: text; }
 .edit input:focus { outline: 2px solid var(--blu); outline-offset: -1px; }
@@ -182,11 +192,12 @@ function when(ts, now = Date.now()) {
 // 아이콘 칸에 넣을 글자: 묶음 이름(업체명이나 폴더명)의 앞부분을 한두 줄로 줄입니다.
 const WIDE = /[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af]/;
 function tile(label) {
-  const t = (label || '').trim(); if (!t) return ['·'];
+  let t = (label || '').trim(); if (!t) return ['·'];
   const cut = (w) => [...w].slice(0, WIDE.test(w) ? 3 : 4).join('');
-  const words = t.split(/[\s\-_/.+·]+/).filter(Boolean);
+  const all = t.split(/[\s\-_/.,+·()]+/).filter(Boolean), named = all.filter((w) => !/^\d+$/.test(w));
+  const words = named.length ? named : all;
   if (words.length >= 2) return [cut(words[0]), cut(words[1])];
-  const c = [...t];
+  const c = [...(words[0] || t)]; t = c.join('');
   if (!WIDE.test(t)) return c.length <= 4 ? [t] : [c.slice(0, 4).join(''), c.slice(4, 8).join('')];
   if (c.length <= 3) return [t];
   const n = c.length === 4 ? 2 : 3;
@@ -206,11 +217,26 @@ function previewOf(text) {
 // ───────── 대화 기록(.jsonl) 읽기 ─────────
 // Claude Code의 기록 형식은 공개 규격이 아니어서 판마다 달라질 수 있습니다. 모르는 줄은 건너뜁니다.
 const ART_URL = /https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+/;
-const ART_WRITE = /artifacts__(publish_files|publish_version|edit_version|create_from_type)$/;
+const ART_WRITE = /(^|__)(Artifact|publish_files|publish_version|edit_version|create_from_type)$/i;
+const UUID_ALL = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+// 도구 입력에서 그 아티팩트를 가리키는 값(번호, 주소, 파일 경로)을 모읍니다. 긴 본문은 보지 않습니다.
+function artKeys(input) {
+  const keys = new Set(); let url = null;
+  const scan = (k, v) => {
+    if (typeof v !== 'string' || v.length > 400) return;
+    for (const m of v.match(UUID_ALL) || []) keys.add(m.toLowerCase());
+    const u = v.match(ART_URL)?.[0]; if (u) url = u;
+    if (/path|file|^as$/i.test(k)) keys.add('path:' + v);
+  };
+  for (const [k, v] of Object.entries(input || {})) {
+    if (Array.isArray(v)) { for (const it of v.slice(0, 20)) { if (it && typeof it === 'object') for (const [k2, v2] of Object.entries(it)) scan(k2, v2); else scan(k, it); } } else scan(k, v);
+  }
+  return { keys, url };
+}
 function parseTranscript(text) {
   let custom = null, ai = null, summary = null, firstUser = null, lastPrompt = null, lastAsst = null, cwd = null, lastTs = 0;
   let todos = null; const created = new Map(); const taskDone = new Set(); const taskGone = new Set();
-  const pending = new Map(); const artCalls = new Map(); const slugTitle = new Map(); const arts = new Map();
+  const pending = new Map(); const artCalls = new Map(); const slugTitle = new Map(); const arts = new Map(); const keyUrl = new Map();
   const isPrompt = (s) => s && !s.startsWith('<') && !s.startsWith('[Request interrupted') && !s.startsWith('Stop hook feedback') && !s.startsWith('This session is being continued');
   let pos = 0;
   while (pos < text.length) {
@@ -238,10 +264,14 @@ function parseTranscript(text) {
           const body = typeof b.content === 'string' ? b.content : JSON.stringify(b.content ?? '');
           if (call?.name === 'TaskCreate') { const m = body.match(/#?(\d+)/); if (m) created.set(b.tool_use_id, m[1]); }
           const ac = artCalls.get(b.tool_use_id);
-          if (ac) {
-            const url = body.match(ART_URL)?.[0]; const slug = body.match(/"slug"\s*:\s*\\?"([0-9a-f-]{36})/)?.[1] || ac.slug;
+          if (ac && !b.is_error) {
+            const slug = body.match(/"slug"\s*:\s*\\?"([0-9a-f-]{36})/)?.[1] || ac.slug;
+            const url = body.match(ART_URL)?.[0] || ac.url || [...ac.keys].map((k) => keyUrl.get(k)).find(Boolean) || (slug && keyUrl.get(slug.toLowerCase()));
             if (ac.title && slug) slugTitle.set(slug, ac.title);
-            if (url) { const prev = arts.get(url); arts.set(url, { url, title: ac.title || (slug && slugTitle.get(slug)) || prev?.title || null, ts: ts || lastTs }); }
+            if (url) {
+              const prev = arts.get(url); arts.set(url, { url, title: ac.title || (slug && slugTitle.get(slug)) || prev?.title || null, ts: ts || lastTs });
+              for (const k of ac.keys) keyUrl.set(k, url); if (slug) keyUrl.set(slug.toLowerCase(), url);
+            }
           }
         }
         break;
@@ -260,7 +290,7 @@ function parseTranscript(text) {
             else if (b.input.status === 'deleted') taskGone.add(id);
             else if (b.input.status) taskDone.delete(id);
           }
-          if (ART_WRITE.test(b.name || '')) artCalls.set(b.id, { title: b.input?.title || null, slug: b.input?.slug || null });
+          if (ART_WRITE.test(b.name || '')) artCalls.set(b.id, { title: typeof b.input?.title === 'string' ? b.input.title : null, slug: typeof b.input?.slug === 'string' ? b.input.slug : null, ...artKeys(b.input) });
         }
         break;
       }
@@ -279,7 +309,7 @@ function parseTranscript(text) {
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
 const KEY = 'session-board.v1';
 const STATE_FILE = '~/.claude-board/state.json';
-const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, baseline: Date.now() });
+const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, size: null, pos: null, baseline: Date.now() });
 const store = fresh();
 let desktop = null, fs = null, saveTimer = 0, demoMode = false;
 function loadLocal() { try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 저장소가 없어도 동작합니다 */ } }
@@ -422,7 +452,7 @@ function artifacts() {
 
 // ───────── 그리기 ─────────
 const root = document.getElementById('app');
-let filter = 'all', dragging = false, renderQueued = false, lastClickBlock = 0, editing = null, showOld = false, cascade = false, toastText = '', toastTimer = 0;
+let filter = 'all', dragging = false, renderQueued = false, lastClickBlock = 0, editing = null, showOld = false, cascade = false, toastText = '', toastTimer = 0, resizing = false;
 const dotEl = (kind) => kind === 'done' ? null : h('span', { class: 'dot' + (kind === 'work' ? ' work' : ''), role: 'img', 'aria-label': LABELS[kind], style: `background:${COLORS[kind]}` });
 function countChip(n, color, label) { return h('span', { class: 'count', role: 'img', 'aria-label': `${label} ${n}개` }, h('span', { class: 'cdot', style: `background:${color}` }), n); }
 function secondLine(vm, kind, now) {
@@ -447,7 +477,7 @@ function Row(vm, now) {
         h('input', { type: 'text', value: what === 'label' ? label : name, maxlength: 60, 'aria-label': what === 'label' ? '묶음 이름' : '세션 이름', onkeydown: editKey, onblur: (e) => commitEdit(e.target.value), onpointerdown: (e) => e.stopPropagation() })))
       : h('div', { class: 'rowin' },
         h('button', { class: 'main', type: 'button', title: vm.cwd || null, onclick: () => openRow(vm.id), onkeydown: (e) => rowKey(e, vm.id), ondblclick: (e) => { clearTimeout(openTimer); startEdit(vm.id, e.target.closest('.gl') ? 'label' : 'name'); } },
-          av, h('span', { class: 'tx' }, h('span', { class: 't1' }, both ? h('span', { class: 'gl' }, label) : null, h('span', {}, name)), secondLine(vm, kind, now))),
+          av, h('span', { class: 'tx' }, h('span', { class: 't1' }, both ? h('span', { class: 'gl' }, label) : null, h('span', { class: 'nm' }, name)), secondLine(vm, kind, now))),
         h('button', { class: 'side', type: 'button', 'aria-label': `${fullName(vm)}: 끌어서 고정하거나 오른쪽으로 밀어 읽지 않음으로 표시`, onkeydown: (e) => rowKey(e, vm.id) },
           h('span', { class: 'time' }, when(vm.activity, now)), h('span', { class: 'grip', html: GRIP }))));
   row.addEventListener('pointerdown', (e) => startDrag(e, row, vm.id));
@@ -467,8 +497,9 @@ function view() {
   return { now, pins: pins.filter(keep), rest: rest.filter((s) => !quiet(s)), old: rest.filter(quiet), blue: count(isBlue), yellow: count((k) => k === 'need'), gray: count((k) => k === 'work'), arts: artifacts() };
 }
 function Pill(v) {
-  return h('button', { class: 'pill', type: 'button', 'aria-label': '상황판 펼치기', onclick: toggle }, h('span', { html: CLAWD, style: 'display:flex' }),
-    v.blue ? countChip(v.blue, 'var(--blu)', '읽지 않은 세션') : null, v.yellow ? countChip(v.yellow, 'var(--yel)', '내 답이 필요한 세션') : null, v.gray ? countChip(v.gray, 'var(--gry)', '작업 중인 세션') : null);
+  return h('div', { class: 'pill' }, h('button', { class: 'pgo', type: 'button', 'aria-label': '상황판 펼치기', onclick: toggle, html: CLAWD }),
+    v.blue ? countChip(v.blue, 'var(--blu)', '읽지 않은 세션') : null, v.yellow ? countChip(v.yellow, 'var(--yel)', '내 답이 필요한 세션') : null, v.gray ? countChip(v.gray, 'var(--gry)', '작업 중인 세션') : null,
+    h('span', { class: 'grip', html: GRIP, style: 'display:flex' }));
 }
 function Panel(v) {
   const tab = (key, label, inner) => h('button', { class: 'tab', type: 'button', 'aria-pressed': String(filter === key), 'aria-label': label, onclick: () => { filter = filter === key && key !== 'all' ? 'all' : key; render(); } }, h('span', {}, inner));
@@ -493,11 +524,12 @@ function Panel(v) {
       tab('need', `내 답이 필요한 세션 ${v.yellow}개`, [cdot('var(--yel)'), v.yellow]),
       tab('work', `작업 중인 세션 ${v.gray}개`, [cdot('var(--gry)'), v.gray]),
       h('div', { class: 'fill' })),
-    zone, list, arts, toastText ? h('div', { class: 'toast', role: 'status' }, toastText) : null);
+    zone, list, arts, toastText ? h('div', { class: 'toast', role: 'status' }, toastText) : null,
+    demoMode ? null : ['b', 'l', 'bl'].map((edge) => h('div', { class: 'rz rz-' + edge, onpointerdown: (e) => startResize(e, edge), ondblclick: () => { store.size = null; save(); applySize(); render(); } })));
 }
 let mount = root, lastView = null;
 function render() {
-  if (dragging || (editing && document.querySelector('.edit input'))) { renderQueued = true; return; }
+  if (dragging || resizing || (editing && document.querySelector('.edit input'))) { renderQueued = true; return; }
   const v = lastView = view();
   const scroll = document.getElementById('list')?.scrollTop || 0;
   const focusId = document.activeElement?.closest?.('.row')?.dataset.id; const focusSide = document.activeElement?.classList?.contains('side');
@@ -521,12 +553,22 @@ let claudeCmd = null, claudeFrom = '';
 const utf8 = (cmd) => platform === 'win32' ? `chcp 65001 >nul & ${cmd}` : cmd; // 한글 오류 문구가 깨지지 않게 합니다
 async function findClaude() {
   if (claudeCmd) return claudeCmd;
-  const works = async (cmd) => { try { return (await desktop.childProcess.exec(utf8(`${cmd} --version`), { timeout: 15000 })).code === 0; } catch { return false; } };
+  const works = async (cmd) => { try { const r = await desktop.childProcess.exec(utf8(`${cmd} --version`), { timeout: 15000 }); return r.code === 0 && /claude code/i.test(r.stdout + r.stderr); } catch { return false; } };
   if (await works('claude')) { claudeFrom = 'PATH'; return claudeCmd = 'claude'; }
   const win = platform === 'win32', exe = win ? 'claude.exe' : 'claude', sep = win ? '\\' : '/';
+  // 지금 돌고 있는 세션이 바로 그 실행 파일이므로, 그 프로세스의 경로를 물어봅니다.
+  for (const L of [...live.values()].slice(0, 4)) {
+    const pid = Number(L.pid); if (!Number.isInteger(pid) || pid <= 0) continue;
+    try {
+      const r = await desktop.childProcess.exec(win ? utf8(`powershell -NoProfile -NonInteractive -Command "(Get-Process -Id ${pid}).Path"`) : `ps -o comm= -p ${pid}`, { timeout: 15000 });
+      const path = (r.stdout || '').trim().split(/\r?\n/)[0].trim();
+      if (!(win ? /^[A-Za-z]:\\[^"%&|<>^]+\.exe$/i : /^\/[^"`$\\]+$/).test(path)) continue;
+      const cmd = `"${path}"`; if (await works(cmd)) { claudeFrom = '실행 중인 세션'; return claudeCmd = cmd; }
+    } catch { /* 다음 후보 */ }
+  }
   const home = await desktop.os.homedir().catch(() => ''); if (!home || /["%&|<>^]/.test(home)) return null;
   const abs = (rel) => home + sep + rel.split('/').join(sep);
-  const found = [['.local/bin/' + exe, '설치 폴더']];
+  const found = [['.local/bin/' + exe, '설치 폴더'], ['.claude/local/' + exe, '설치 폴더']];
   if (win) found.push(['AppData/Roaming/npm/claude.cmd', 'npm']);
   for (const base of win ? ['AppData/Roaming/Claude', 'AppData/Local/Claude', 'AppData/Local/AnthropicClaude'] : ['Library/Application Support/Claude']) {
     let top; try { top = await fs.readdir('~/' + base); } catch { continue; }
@@ -549,7 +591,7 @@ async function openSession(id) {
   const clean = (t) => String(t || '').replace(/\uFFFD+/g, '').trim().split('\n')[0].slice(0, 120);
   try {
     const cmd = await findClaude();
-    if (!cmd) return toast('이 컴퓨터에서 claude 명령을 찾지 못해 세션을 열 수 없습니다. Claude Code 명령줄 도구가 설치되어 있어야 합니다.');
+    if (!cmd) return toast('Claude Code 실행 파일을 찾지 못해 세션을 열 수 없습니다. 윗줄을 오른쪽 클릭해 진단 파일을 만들어 보내 주시면 위치를 찾겠습니다.');
     const r = await desktop.childProcess.exec(utf8(`${cmd} --desktop --resume ${id}`), { timeout: 20000 });
     if (r.code !== 0) toast('Claude에서 세션을 열지 못했습니다. ' + (clean(r.stderr) || clean(r.stdout) || `종료 코드 ${r.code}`));
   } catch (err) { toast('Claude에서 세션을 열지 못했습니다. ' + clean(err?.message || err)); }
@@ -722,7 +764,24 @@ function wantSize(v) {
   if (store.collapsed) { const p = document.querySelector('.pill'); return { width: Math.ceil(p?.getBoundingClientRect().width || 150) + 2, height: 46 }; }
   const rows = v.rest.length + (showOld ? v.old.length : 0);
   const natural = 52 + v.pins.length * 56 + (v.pins.length ? 8 : 0) + rows * 56 + (v.old.length ? 44 : 0) + (rows || v.pins.length || v.old.length ? 0 : 84) + (v.arts.length ? 15 + 30 + v.arts.length * 44 : 0) + 2;
-  return { width: 360, height: Math.max(140, Math.min(natural, (window.screen?.availHeight || 800) - 24)) };
+  const top = (window.screen?.availHeight || 800) - 24;
+  return { width: store.size?.w || 360, height: Math.max(140, Math.min(store.size?.h || natural, top)) };
+}
+const applySize = () => document.documentElement.style.setProperty('--pw', (store.size?.w || 360) + 'px');
+// 패널의 아래쪽·왼쪽 가장자리를 끌어 크기를 바꿉니다. 오른쪽 위 모서리는 제자리에 둡니다. 두 번 누르면 자동 크기로 돌아갑니다.
+function startResize(e, edge) {
+  if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
+  const el = e.currentTarget; try { el.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+  resizing = true; el.classList.add('on');
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+  const move = (ev) => {
+    const size = { ...(store.size || {}) };
+    if (edge !== 'b') size.w = clamp(window.innerWidth - ev.clientX, 300, 760);
+    if (edge !== 'l') size.h = clamp(ev.clientY + 3, 160, (window.screen?.availHeight || 800) - 24);
+    store.size = size; applySize(); if (lastView) fitWindow(lastView);
+  };
+  const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); resizing = false; save(); render(); };
+  el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 }
 // 화면 배율과 별개로 앱 창이 확대·축소되어 있으면 페이지의 1px과 창 크기의 1단위가 다릅니다. 그 비율을 구합니다.
 async function zoomFactor() {
@@ -734,14 +793,17 @@ async function zoomFactor() {
     return z > 0.3 && z < 4 ? z : 1;
   } catch { return 1; }
 }
+let fitting = false, refit = null;
 async function fitWindow(v) {
   if (!desktop?.window?.place || demoMode || placeFails > 5) return;
+  if (fitting) { refit = v; return; }
   const s = wantSize(v); const key = s.width + 'x' + s.height;
-  if (key === placed) return; placed = key;
+  if (key === placed) return; placed = key; fitting = true;
   try {
     const z = await zoomFactor();
     const want = { width: Math.ceil(s.width * z) + 2, height: Math.ceil(s.height * z) + 2 };
-    let got = firstPlace ? await desktop.window.place({ anchor: 'top_right', margin: 12, ...want }) : await desktop.window.place({ pin: 'top_right', ...want });
+    const first = firstPlace;
+    let got = first ? await desktop.window.place({ anchor: 'top_right', margin: 12, ...want }) : await desktop.window.place({ pin: 'top_right', ...want });
     firstPlace = false;
     const off = (g) => !g || Math.abs(g.width - want.width) > 3 || Math.abs(g.height - want.height) > 3;
     winInfo.place = `요청 ${want.width}x${want.height}, 결과 ${got?.width}x${got?.height}, 배율 ${z.toFixed(3)}`;
@@ -751,8 +813,24 @@ async function fitWindow(v) {
       got = await desktop.window.getBounds(); winInfo.setBounds = `결과 ${got.width}x${got.height}`;
     }
     loose = off(got); placeFails = 0;
+    if (first && store.pos) await restorePos(got.width).catch(() => {});
+    posReady = true;
   } catch (err) { placed = null; placeFails++; loose = true; winInfo.placeError = String(err?.message || err).slice(0, 120); }
+  finally { fitting = false; }
   if (!loose && passing) { passing = false; desktop.window.setIgnoreMouseEvents(false).catch(() => {}); }
+  if (refit) { const next = refit; refit = null; fitWindow(next); }
+}
+// 사용자가 옮겨 둔 자리(창의 오른쪽 위 모서리)를 기억했다가 다음에 열 때 되돌립니다. 화면 밖이면 무시합니다.
+let posReady = false;
+async function restorePos(width) {
+  const { x, y } = store.pos; if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const displays = await desktop.screen.getAllDisplays();
+  const ok = displays.some((d) => x > d.workArea.x + 60 && x <= d.workArea.x + d.workArea.width + 8 && y >= d.workArea.y - 8 && y < d.workArea.y + d.workArea.height - 60);
+  if (ok) await desktop.window.setBounds({ x: Math.round(x - width), y: Math.round(y) });
+}
+async function rememberPos() {
+  if (!overlay || !posReady || fitting || dragging || resizing) return;
+  try { const b = await desktop.window.getBounds(); const pos = { x: Math.round(b.x + b.width), y: Math.round(b.y) }; if (store.pos?.x !== pos.x || store.pos?.y !== pos.y) { store.pos = pos; save(); } } catch { /* 무시 */ }
 }
 // 창이 내용보다 크게 남으면, 빈 곳에서는 마우스가 뒤 창으로 통과하게 합니다.
 window.addEventListener('mousemove', (e) => {
@@ -835,9 +913,9 @@ async function diagnose() {
   const newest = [...files.entries()].filter(([id]) => shown.has(id)).sort((a, b) => b[1].mtime - a[1].mtime)[0]?.[1];
   if (newest) {
     try {
-      const counts = {}, keys = new Set(), entry = new Set(); let first = null;
-      for (const line of (await fs.readFile(newest.path, 'utf8')).split('\n')) { try { const e = JSON.parse(line); counts[e.type] = (counts[e.type] || 0) + 1; for (const k of Object.keys(e)) keys.add(k); if (e.entrypoint) entry.add(e.entrypoint); first ??= e; } catch { /* 빈 줄 */ } }
-      out.push(`가장 최근 기록의 줄 종류: ${JSON.stringify(counts)}`, `가장 최근 기록의 항목 이름: ${[...keys].sort().join(',')}`, `entrypoint 값: ${[...entry].join(',') || '-'}`, `가장 최근 기록 크기: ${newest.size}바이트`);
+      const counts = {}, keys = new Set(), entry = new Set(), tools = new Set(); let first = null;
+      for (const line of (await fs.readFile(newest.path, 'utf8')).split('\n')) { try { const e = JSON.parse(line); counts[e.type] = (counts[e.type] || 0) + 1; for (const k of Object.keys(e)) keys.add(k); if (e.entrypoint) entry.add(e.entrypoint); first ??= e; if (Array.isArray(e.message?.content)) for (const b of e.message.content) if (b?.type === 'tool_use' && /artifact/i.test(b.name || '')) tools.add(`${b.name}(${Object.keys(b.input || {}).join(',')})`); } catch { /* 빈 줄 */ } }
+      out.push(`가장 최근 기록의 줄 종류: ${JSON.stringify(counts)}`, `가장 최근 기록의 항목 이름: ${[...keys].sort().join(',')}`, `entrypoint 값: ${[...entry].join(',') || '-'}`, `아티팩트 도구와 입력 항목 이름: ${[...tools].join(' | ') || '-'}`, `가장 최근 기록 크기: ${newest.size}바이트`);
       const side = await fs.readdir(newest.path.slice(0, -6)).catch(() => []); out.push(`세션 폴더 안의 폴더: ${side.filter((f) => f.isDirectory).map((f) => f.name).join(', ') || '-'}`);
     } catch (err) { out.push(`가장 최근 기록 읽기 실패: ${String(err?.message || err).slice(0, 80)}`); }
   }
@@ -858,7 +936,7 @@ async function tick() {
     else await restatLive();
     if (!sums.size) { sessions = build(now); render(); } // 첫 화면은 제목 없이 먼저 띄웁니다
     await refreshSummaries(wanted(now), now); await refreshSubs().catch(() => {});
-    sessions = build(now); notifyChanges(); render();
+    sessions = build(now); notifyChanges(); render(); rememberPos();
   } catch (err) { console.error(err); }
   finally { ticking = false; }
 }
@@ -894,7 +972,7 @@ async function startApp() {
   };
   const run = async () => {
     if (overlay) document.body.classList.remove('framed');
-    fs = desktop.fs; await loadFile(); save();
+    fs = desktop.fs; await loadFile(); applySize(); save();
     await tick(); setInterval(tick, 2500);
     setInterval(() => { if (!document.hidden) render(); }, 30000);
   };
