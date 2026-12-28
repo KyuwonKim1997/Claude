@@ -624,6 +624,9 @@ async function openSession(id) {
       needLogin = true;
       return toast('세션을 열려면 Claude Code 명령줄 도구에 한 번 로그인해야 합니다. Claude 앱과 같은 계정으로 로그인해 주십시오.', platform === 'win32' ? { label: '로그인 창 열기', run: openLogin } : null);
     }
+    if (!r.error && r.code !== 0 && /open in another terminal|still running/i.test(r.out || '')) {
+      return toast('이 세션은 지금 Claude 앱에 열려 있어서, 문서에 나온 방법으로는 그 화면으로 옮길 수 없습니다. 다른 방법을 찾으려면 진단 파일이 필요합니다.', { label: '진단 파일 만들기', run: () => diagnose().catch((err) => toast('진단 파일을 만들지 못했습니다. ' + (err?.message || err))) });
+    }
     if (r.error) fail(lastLine(r.error));
     else if (r.timeout) fail('응답이 없어 중단했습니다. ' + lastLine(r.out));
     else if (r.code !== 0) fail(lastLine(r.out) || `종료 코드 ${r.code}`);
@@ -936,7 +939,21 @@ async function diagnose() {
   const tryDir = async (p) => { try { const d = await fs.readdir(p); return `${p}: 항목 ${d.length}개`; } catch (err) { return `${p}: ${String(err?.message || err).slice(0, 80)}`; } };
   out.push(await tryDir('~/.claude/sessions'), await tryDir('~/.claude/projects'), await tryDir('~/.claude/jobs'), await tryDir('~/.claude/scheduled-tasks'));
   // Claude 데스크톱 앱이 자기 세션 목록을 어디에 두는지 찾기 위해, 폴더 이름과 항목 이름(값은 빼고)만 적습니다.
-  for (const base of ['~/AppData/Roaming/Claude', '~/Library/Application Support/Claude']) {
+  // 값 자체는 적지 않고 모양만 적습니다. 번호는 <uuid> 로 가리고, 경로와 글은 길이만 남깁니다.
+  const cliIds = new Set([...files.keys(), ...[...live.values()].map((L) => L.sessionId)]);
+  const shapeOf = (v) => {
+    if (v === null) return 'null'; if (Array.isArray(v)) return `배열 ${v.length}`; if (typeof v === 'object') return `{${Object.keys(v).slice(0, 12).join(',')}}`;
+    if (typeof v === 'number') return '숫자'; if (typeof v === 'boolean') return String(v); if (typeof v !== 'string') return typeof v;
+    const same = cliIds.has(v) ? ' =CLI세션번호' : '';
+    if (/[\\/]/.test(v)) return '경로'; if (/^[A-Za-z0-9_.:-]{1,90}$/.test(v) && /[0-9a-f]{8}-[0-9a-f]{4}-/i.test(v)) return v.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>') + same;
+    if (/^[a-z][a-z0-9_-]{0,24}$/i.test(v)) return `낱말(${v})`; return `글 ${v.length}자`;
+  };
+  const bases = ['~/AppData/Roaming/Claude', '~/Library/Application Support/Claude', '~/.config/Claude'];
+  try { for (const d of await fs.readdir('~/AppData/Local/Packages')) if (d.isDirectory && /claude/i.test(d.name)) { bases.push(`~/AppData/Local/Packages/${d.name}/LocalCache/Roaming/Claude`); out.push(`스토어 앱 폴더 있음: ${d.name.replace(/_.*/, '_…')}`); } } catch { /* 없음 */ }
+  if (platform === 'win32') for (const key of ['HKCU\\Software\\Classes\\claude\\shell\\open\\command', 'HKCR\\claude\\shell\\open\\command']) {
+    try { const r = await desktop.childProcess.exec(utf8(`reg query "${key}" /ve`), { timeout: 10000 }); if (r.code === 0) { out.push(`claude:// 처리기: ${(r.stdout || '').split(/\r?\n/).map((x) => x.trim()).filter((x) => /REG_/.test(x)).join(' ').replace(/^.*REG_\w+\s*/, '').slice(0, 200)}`); break; } } catch { /* 다음 */ }
+  }
+  for (const base of bases) {
     let top; try { top = await fs.readdir(base); } catch { continue; }
     out.push(`${base}: 폴더 ${top.filter((d) => d.isDirectory).map((d) => d.name).join(', ')}`);
     for (const d of top.filter((x) => x.isDirectory && /session|code|agent/i.test(x.name))) {
@@ -948,7 +965,7 @@ async function diagnose() {
         if (jsons.length) found = `${dir}/${jsons[0].name}`; else { const next = list.find((f) => f.isDirectory); if (!next) break; dir += '/' + next.name; depth++; }
       }
       out.push(`  ${d.name} → ${shape.join(' / ')}`);
-      if (found) { try { const st = await fs.stat(found); if (st.size < 2 * 1024 * 1024) { const j = JSON.parse(await fs.readFile(found, 'utf8')); out.push(`  ${d.name} 파일 이름꼴: ${found.split('/').pop().replace(/[0-9a-f]{8}-[0-9a-f-]{27}/i, '<id>')}`, `  ${d.name} 항목 이름: ${Object.keys(j).join(',')}`); } } catch (err) { out.push(`  ${d.name} 읽기 실패: ${String(err?.message || err).slice(0, 60)}`); } }
+      if (found) { try { const st = await fs.stat(found); if (st.size < 2 * 1024 * 1024) { const j = JSON.parse(await fs.readFile(found, 'utf8')); out.push(`  ${d.name} 파일 자리: 깊이 ${depth}, 이름꼴 ${found.split('/').pop().replace(/[0-9a-f]{8}-[0-9a-f-]{27}/i, '<uuid>')}`, `  ${d.name} 항목과 값의 모양: ${Object.entries(j).slice(0, 40).map(([k, v]) => `${k}=${typeof v === 'string' && /title|name|prompt|summary|message|text|mail|user|label|desc/i.test(k) ? `글 ${v.length}자` : shapeOf(v)}`).join(', ')}`); } } catch (err) { out.push(`  ${d.name} 읽기 실패: ${String(err?.message || err).slice(0, 60)}`); } }
     }
   }
   out.push('[세션]', `등록된 실행 중 세션: ${live.size}`);
