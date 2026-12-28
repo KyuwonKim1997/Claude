@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>세션 상황판</title>
-<meta name="claude:search" content="이 컴퓨터에서 돌아가는 Claude Code 세션의 상태를 한눈에 보여 주는 작은 떠 있는 창입니다. 세션마다 작업 중은 회색 점, 확인할 세션은 노란 점으로 표시하고, 업체나 폴더 이름을 세션 이름 앞에 붙여 보여 주며, 끌어서 맨 위에 고정하거나 오른쪽으로 밀어 읽지 않음으로 표시할 수 있습니다. 메신저 대화 목록처럼 생긴 어두운 색 패널이며, 데스크톱 앱으로 설치해 화면 구석에 띄워 둡니다. 세션 현황판, 세션 모니터, 작업 표시줄 위젯.">
+<meta name="claude:search" content="이 컴퓨터에서 돌아가는 Claude Code 세션의 상태를 한눈에 보여 주는 작은 떠 있는 창입니다. 세션마다 작업 중은 회색, 내 답이 필요하면 노랑, 읽지 않은 답변은 파랑 점으로 표시하고, 업체나 폴더 이름을 세션 이름 앞에 붙여 보여 주며, 끌어서 맨 위에 고정하거나 오른쪽으로 밀어 읽지 않음으로 표시할 수 있습니다. 메신저 대화 목록처럼 생긴 어두운 색 패널이며, 데스크톱 앱으로 설치해 화면 구석에 띄워 둡니다. 세션 현황판, 세션 모니터, 작업 표시줄 위젯.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "overlay", "notifications", "shortcuts", "menu-bar"]}</script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #1b1d21; --bg2: #282b31; --zone: #22252a; --rule: #32363d;
+  --bg: #1b1d21; --bg2: #282b31; --zone: #22252a; --rule: #32363d; --isl: #0e0f12;
   --ink: #eceef1; --ink2: #a3a8b3;
-  --yel: #f5b83d; --gry: #8b919c; --red: #e5674f; --org: #d97757; --prog: #8fa3bf;
-  color-scheme: dark;
+  --yel: #f5b83d; --blu: #257de0; --gry: #8b919c; --red: #e5674f; --org: #d97757; --prog: #8fa3bf;
 }
+/* 색 구성표는 창 전체가 아니라 패널에만 겁니다. 뿌리에 걸면 창의 투명한 바탕이 검게 칠해집니다. */
+.panel, .pill, .gate { color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
@@ -26,8 +27,8 @@ body.app #app { display: flex; justify-content: flex-end; align-items: flex-star
 body.app .gate { width: 100%; }
 body.app.framed { background: var(--bg); }
 button { font: inherit; color: inherit; border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; }
-button:focus-visible, a:focus-visible { outline: 2px solid var(--yel); outline-offset: -2px; }
-::selection { background: var(--yel); color: var(--bg); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--blu); outline-offset: -2px; }
+::selection { background: var(--blu); color: #fff; }
 
 #app { height: 100%; }
 body.demo #app { height: auto; }
@@ -35,17 +36,17 @@ body.demo #app { height: auto; }
 /* 접힌 알약 */
 .pill {
   display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 18px 0 12px;
-  border-radius: 22px; background: var(--bg); border: 1px solid var(--rule);
+  border-radius: 22px; background: rgba(27, 29, 33, .62); border: 1px solid rgba(120, 126, 138, .35); transition: background .15s ease-out;
   font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.pill:hover { background: var(--zone); }
+.pill:hover, .pill:focus-visible { background: rgba(27, 29, 33, .96); }
 .count { display: flex; align-items: center; gap: 7px; }
 .cdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 
 /* 펼친 패널 */
 .panel {
   width: 360px; height: 100%; display: flex; flex-direction: column;
-  background: var(--bg); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden;
+  position: relative; background: var(--bg); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden;
 }
 body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .top { display: flex; align-items: center; gap: 2px; height: 52px; padding: 0 8px; flex: none; }
@@ -56,19 +57,21 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .tab:hover > span, .tab[aria-pressed="true"] > span { background: var(--bg2); }
 .fill { flex: 1; align-self: stretch; app-region: drag; }
 
-.zone { flex: none; background: var(--zone); }
-.zone.has { border-bottom: 1px solid var(--rule); }
+.zone { flex: none; margin: 0 8px; border-radius: 16px; background: var(--isl); overflow: hidden; transition: box-shadow .14s ease-out; }
+.zone.has, .zone.open { margin-bottom: 8px; }
+.zone.over { box-shadow: 0 0 0 2px var(--blu); }
 .list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 .empty { padding: 20px 16px 24px; font-size: 13px; line-height: 20px; color: var(--ink2); }
 
 .row { position: relative; height: 56px; overflow: hidden; touch-action: pan-y; }
 .strip { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--bg2); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .strip i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--gry); flex: none; }
-.row.armed .strip { background: var(--yel); }
-.row.armed .strip i { border-color: var(--bg); background: var(--bg); animation: pop .14s ease-out; }
+.row.armed .strip { background: var(--blu); }
+.row.armed .strip i { border-color: #fff; background: #fff; animation: pop .14s ease-out; }
 @keyframes pop { from { transform: scale(.4); } 60% { transform: scale(1.35); } to { transform: scale(1); } }
 .rowin { position: relative; display: flex; height: 56px; background: var(--bg); }
-.zone .rowin { background: var(--zone); }
+.zone .rowin { background: var(--isl); }
+.zone .av { background: #1f2227; }
 .row:hover .rowin, .row.drag .rowin, .float .rowin { background: var(--bg2); }
 .row.settle .rowin { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
 .row.settle .strip { transition: width .18s cubic-bezier(.2, .8, .2, 1); }
@@ -77,24 +80,21 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .time { font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; }
 .grip { display: flex; color: var(--ink2); height: 16px; opacity: 0; }
 .row:hover .grip, .side:focus-visible .grip, .row.drag .grip, .float .grip { opacity: 1; }
-.av { position: relative; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--bg2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; line-height: 16px; font-weight: 700; }
+.av { position: relative; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--bg2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; line-height: 16px; font-weight: 600; }
 .av.two { font-size: 12px; line-height: 14px; }
 .av .ln { display: block; white-space: nowrap; }
 .row:hover .av, .float .av { background: var(--rule); }
 .dot { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); }
-.zone .dot { border-color: var(--zone); }
+.zone .dot { border-color: var(--isl); }
 .row:hover .dot, .float .dot { border-color: var(--bg2); }
 .dot.work { animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .45; } }
 .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.t1 { font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t1 b { font-weight: 700; margin-right: 6px; }
-.t1 span { font-weight: 400; }
-.t1.solo span, .row.hot .t1 span { font-weight: 600; }
-.row.hot .t1.solo span { font-weight: 700; }
+.t1 { font-size: 14px; line-height: 20px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t1 .gl { color: var(--ink2); font-weight: 400; margin-right: 7px; }
 .edit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; }
 .edit input { flex: 1; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--gry); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; user-select: text; }
-.edit input:focus { outline: 2px solid var(--yel); outline-offset: -1px; }
+.edit input:focus { outline: 2px solid var(--blu); outline-offset: -1px; }
 .t2 { font-size: 13px; line-height: 18px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row.hot .t2 { color: var(--ink); }
 .bar { display: flex; align-items: center; gap: 8px; height: 18px; }
@@ -103,11 +103,20 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .bar > span:last-child { font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 
 .row.ghost .rowin { opacity: .3; }
-.row.gone { height: 0; transition: height .18s ease-out; }
-.slot { height: 0; overflow: hidden; transition: height .16s cubic-bezier(.2, .8, .2, 1); }
-.slot.open { height: 56px; padding: 6px 8px; }
-.slot div { height: 100%; border: 1px dashed var(--gry); border-radius: 10px; }
-.float { position: fixed; z-index: 10; border-radius: 12px; overflow: hidden; pointer-events: none; box-shadow: 0 10px 24px rgba(8, 10, 14, .5); cursor: grabbing; }
+.row.gone { height: 0; transition: height .2s cubic-bezier(.2, .8, .2, 1); }
+.slot { height: 0; overflow: hidden; transition: height .24s cubic-bezier(.3, 1.35, .5, 1); }
+.slot.open { height: 56px; padding: 6px; }
+.slot div { height: 100%; border: 1.5px dashed var(--gry); border-radius: 11px; transition: border-color .14s, background .14s; }
+.zone.over .slot div { border-color: var(--blu); background: rgba(37, 125, 224, .14); }
+.fold { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; padding: 0 14px; font-size: 13px; color: var(--ink2); }
+.fold:hover { background: var(--bg2); color: var(--ink); }
+.fold svg { transition: transform .2s ease-out; }
+.fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+.fold span { flex: 1; }
+.row.cas { animation: drop .3s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes drop { from { opacity: 0; transform: translateY(-16px); } }
+.toast { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; padding: 10px 12px; border-radius: 10px; background: #33373f; font-size: 13px; line-height: 19px; box-shadow: 0 8px 20px rgba(8, 10, 14, .5); user-select: text; }
+.float { position: fixed; z-index: 10; border-radius: 12px; overflow: hidden; pointer-events: none; transform-origin: 0 0; box-shadow: 0 10px 24px rgba(8, 10, 14, .5); cursor: grabbing; }
 .float .strip { display: none; }
 
 .arts { flex: none; border-top: 1px solid var(--rule); padding: 6px 0 8px; }
@@ -115,17 +124,17 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .art { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 23px; color: var(--ink); text-decoration: none; font-size: 13px; }
 .art:hover { background: var(--bg2); }
 .art .ic { position: relative; display: flex; color: var(--ink2); }
-.art .ic .dot { width: 10px; height: 10px; right: -4px; background: var(--yel); }
+.art .ic .dot { width: 10px; height: 10px; right: -4px; background: var(--blu); }
 .art:hover .dot { border-color: var(--bg2); }
 .art .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.art.hot .nm { font-weight: 700; }
+.art.hot .nm { font-weight: 500; }
 
 /* 설치 전 안내와 권한 요청 */
 .gate { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px; background: var(--bg); }
 .gate h1 { margin: 0; font-size: 18px; line-height: 26px; }
 .gate p { margin: 0; font-size: 14px; line-height: 22px; color: var(--ink2); user-select: text; }
-.go { align-self: flex-start; height: 44px; padding: 0 18px; border-radius: 10px; background: var(--yel); color: var(--bg); font-size: 14px; font-weight: 700; }
-.go:hover { background: #ffc85a; }
+.go { align-self: flex-start; height: 44px; padding: 0 18px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 600; }
+.go:hover { background: #fff; }
 .demo-wrap { min-height: 100vh; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 40px; padding: 48px 24px; overflow: auto; height: 100vh; }
 .demo-wrap .gate { height: auto; width: 340px; padding: 0; background: transparent; justify-content: flex-start; }
 .demo-wrap .panel { height: auto; max-height: 820px; }
@@ -145,14 +154,15 @@ const h = (tag, props = {}, ...kids) => {
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else e.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  for (const c of kids.flat(Infinity)) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
   return e;
 };
 const CLAWD_RECTS = [[3,0,12,2],[3,2,2,2],[6,2,6,2],[13,2,2,2],[1,4,16,2],[3,6,12,2],[4,8,1,2],[6,8,1,2],[11,8,1,2],[13,8,1,2]];
 const CLAWD = `<svg width="36" height="20" viewBox="0 0 18 10" fill="#d97757" shape-rendering="crispEdges" aria-hidden="true">${CLAWD_RECTS.map(([x, y, w, hh]) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}"></rect>`).join('')}</svg>`;
 const GRIP = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.3"></circle><circle cx="10.5" cy="3.5" r="1.3"></circle><circle cx="5.5" cy="8" r="1.3"></circle><circle cx="10.5" cy="8" r="1.3"></circle><circle cx="5.5" cy="12.5" r="1.3"></circle><circle cx="10.5" cy="12.5" r="1.3"></circle></svg>';
 const DOC = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>';
-const COLORS = { need: 'var(--yel)', flag: 'var(--yel)', work: 'var(--gry)', new: 'var(--yel)' };
+const COLORS = { need: 'var(--yel)', flag: 'var(--blu)', work: 'var(--gry)', new: 'var(--blu)' };
+const CHEV = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5 7 9l3.5-3.5"></path></svg>';
 const LABELS = { need: '내 답이 필요함', flag: '읽지 않음으로 표시함', work: '작업 중', new: '새 답변', done: '읽음' };
 const MIN = 60000, DAY = 86400000;
 
@@ -173,11 +183,14 @@ function when(ts, now = Date.now()) {
 const WIDE = /[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af]/;
 function tile(label) {
   const t = (label || '').trim(); if (!t) return ['·'];
-  const cut = (w) => [...w].slice(0, WIDE.test(w) ? 2 : 4).join('');
+  const cut = (w) => [...w].slice(0, WIDE.test(w) ? 3 : 4).join('');
   const words = t.split(/[\s\-_/.+·]+/).filter(Boolean);
   if (words.length >= 2) return [cut(words[0]), cut(words[1])];
-  const c = [...t], n = WIDE.test(t) ? 2 : 4;
-  return c.length <= n ? [t] : [c.slice(0, n).join(''), c.slice(n, n * 2).join('')];
+  const c = [...t];
+  if (!WIDE.test(t)) return c.length <= 4 ? [t] : [c.slice(0, 4).join(''), c.slice(4, 8).join('')];
+  if (c.length <= 3) return [t];
+  const n = c.length === 4 ? 2 : 3;
+  return [c.slice(0, n).join(''), c.slice(n, n + 3).join('')];
 }
 function plain(text) {
   return String(text || '').replace(/```[\s\S]*?```/g, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>|]+/g, '').replace(/^\s*[-•]\s+/gm, '').replace(/[ \t]+/g, ' ');
@@ -264,7 +277,7 @@ function parseTranscript(text) {
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
 const KEY = 'session-board.v1';
 const STATE_FILE = '~/.claude-board/state.json';
-const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, collapsed: false, baseline: Date.now() });
+const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, baseline: Date.now() });
 const store = fresh();
 let desktop = null, fs = null, saveTimer = 0, demoMode = false;
 function loadLocal() { try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 저장소가 없어도 동작합니다 */ } }
@@ -310,7 +323,7 @@ async function scanFiles() {
     const base = '~/.claude/projects/' + d.name + '/';
     let list; try { list = await fs.readdir(base); } catch { return; }
     await batch(list.filter((f) => f.isFile && f.name.endsWith('.jsonl')), 12, async (f) => {
-      try { const st = await fs.stat(base + f.name); found.set(f.name.slice(0, -6), { path: base + f.name, mtime: st.mtimeMs, size: st.size }); } catch { /* 사라진 파일 */ }
+      try { const st = await fs.stat(base + f.name); found.set(f.name.slice(0, -6), { path: base + f.name, dir: d.name, mtime: st.mtimeMs, size: st.size }); } catch { /* 사라진 파일 */ }
     });
   });
   files.clear(); for (const [k, v] of found) files.set(k, v);
@@ -322,11 +335,29 @@ async function restatLive() {
     try { const st = await fs.stat(f.path); f.mtime = st.mtimeMs; f.size = st.size; } catch { /* 무시 */ }
   });
 }
+// 예약 실행이 쓰는 임시 폴더(scratch-날짜-…)의 세션은 Claude 화면의 목록에 없으므로 기본으로 뺍니다.
+const AUTO_DIR = /(^|-)scratch-\d{4}-\d{2}-\d{2}(-|$)/i, AUTO_FOLDER = /^scratch-\d{4}-\d{2}-\d{2}/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function wanted(now) {
+  const auto = (id) => !store.showAuto && AUTO_DIR.test(files.get(id)?.dir || '');
   const ids = new Set([...live.keys(), ...store.pins]);
-  const recent = [...files.entries()].filter(([, f]) => now - f.mtime < 3 * DAY).sort((a, b) => b[1].mtime - a[1].mtime).slice(0, 30);
+  const recent = [...files.entries()].filter(([id, f]) => now - f.mtime < 3 * DAY && !auto(id)).sort((a, b) => b[1].mtime - a[1].mtime).slice(0, 40);
   for (const [id] of recent) ids.add(id);
-  return [...ids].filter((id) => files.has(id) || live.has(id));
+  return [...ids].filter((id) => (files.has(id) || live.has(id)) && !auto(id));
+}
+// 실행 중인 세션이 시킨 보조 작업(화면 목록에는 없는 것)이 몇 개 돌고 있는지만 셉니다.
+const subs = new Map();   // sessionId → { done: Set, running: 수 }
+async function refreshSubs() {
+  await batch([...live.keys()].filter((id) => files.has(id) && live.get(id).status === 'busy'), 6, async (id) => {
+    const dir = files.get(id).path.slice(0, -6) + '/subagents/'; const rec = subs.get(id) || { done: new Set(), running: 0 };
+    let names; try { names = (await fs.readdir(dir)).filter((f) => f.isFile && f.name.endsWith('.meta.json')).map((f) => f.name); } catch { subs.delete(id); return; }
+    let running = 0;
+    for (const name of names.slice(-60)) {
+      if (rec.done.has(name)) continue;
+      try { if (JSON.parse(await fs.readFile(dir + name, 'utf8')).finished) rec.done.add(name); else running++; } catch { /* 쓰는 중 */ }
+    }
+    rec.running = running; subs.set(id, rec);
+  });
 }
 async function refreshSummaries(ids, now) {
   for (const id of ids) {
@@ -355,9 +386,11 @@ function build(now) {
     } else if (f && now - f.mtime < 15000 && !live.size) state = 'busy'; // 등록 파일이 없는 판에서는 기록이 막 바뀌었는지로 짐작합니다
     const cwd = L?.cwd || s.cwd || '';
     const folder = cwd.split(/[\\/]/).filter(Boolean).pop() || '';
+    const groupKey = cwd.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+    if (store.hidden?.[groupKey] || (!store.showAuto && AUTO_FOLDER.test(folder))) continue;
     const doneAt = state === 'busy' ? 0 : Math.max(L?.statusUpdatedAt || 0, s.lastTs || 0, L ? 0 : f?.mtime || 0);
     out.push({
-      id, cwd, folder, groupKey: cwd.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase(), title: s.title || '이름 없는 세션', state, progress: s.progress || null,
+      id, cwd, folder, groupKey, helpers: state === 'busy' ? subs.get(id)?.running || 0 : 0, title: s.title || '이름 없는 세션', state, progress: s.progress || null,
       preview: state === 'waiting' && !s.waitingAsk ? '확인을 기다리고 있습니다' : s.preview || '', ask: !!s.ask, since: L?.promptedAt || L?.statusUpdatedAt || 0,
       activity: Math.max(L?.statusUpdatedAt || 0, L?.promptedAt || 0, f?.mtime || 0), doneAt, arts: s.arts || [],
     });
@@ -373,7 +406,8 @@ function kindOf(vm) {
   if (vm.doneAt > (store.seen[vm.id] ?? store.baseline)) return vm.ask ? 'need' : 'new';
   return 'done';
 }
-const isYellow = (k) => k === 'need' || k === 'flag' || k === 'new';
+const isBlue = (k) => k === 'flag' || k === 'new';
+const OLD = 5 * 60 * MIN; // 이보다 오래 조용했던 세션은 접어 둡니다
 // 사용자가 고친 이름이 있으면 그것을 먼저 씁니다. 묶음 이름은 같은 폴더의 세션이 함께 씁니다.
 const nameOf = (vm) => store.names?.[vm.id] || vm.title;
 const labelOf = (vm) => store.labels?.[vm.groupKey] || vm.folder || '';
@@ -386,13 +420,14 @@ function artifacts() {
 
 // ───────── 그리기 ─────────
 const root = document.getElementById('app');
-let filter = 'all', dragging = false, renderQueued = false, lastClickBlock = 0, editing = null;
+let filter = 'all', dragging = false, renderQueued = false, lastClickBlock = 0, editing = null, showOld = false, cascade = false, toastText = '', toastTimer = 0;
 const dotEl = (kind) => kind === 'done' ? null : h('span', { class: 'dot' + (kind === 'work' ? ' work' : ''), role: 'img', 'aria-label': LABELS[kind], style: `background:${COLORS[kind]}` });
 function countChip(n, color, label) { return h('span', { class: 'count', role: 'img', 'aria-label': `${label} ${n}개` }, h('span', { class: 'cdot', style: `background:${color}` }), n); }
 function secondLine(vm, kind, now) {
   if (kind === 'work') {
     if (vm.progress?.total) return h('span', { class: 'bar' }, h('span', {}, h('b', { style: `width:${Math.round(100 * vm.progress.done / vm.progress.total)}%` })), h('span', {}, `${vm.progress.done}/${vm.progress.total}`));
     const m = vm.since ? Math.floor((now - vm.since) / MIN) : 0;
+    if (vm.helpers) return h('span', { class: 't2' }, `보조 작업 ${vm.helpers}개를 돌리고 있습니다`);
     return h('span', { class: 't2' }, m < 1 ? '방금 시작했습니다' : `${m}분째 작업 중입니다`);
   }
   return h('span', { class: 't2' }, vm.preview || (kind === 'need' ? '답을 기다리고 있습니다' : ''));
@@ -409,8 +444,8 @@ function Row(vm, now) {
       ? h('div', { class: 'rowin' }, h('div', { class: 'edit' }, av,
         h('input', { type: 'text', value: what === 'label' ? label : name, maxlength: 60, 'aria-label': what === 'label' ? '묶음 이름' : '세션 이름', onkeydown: editKey, onblur: (e) => commitEdit(e.target.value), onpointerdown: (e) => e.stopPropagation() })))
       : h('div', { class: 'rowin' },
-        h('button', { class: 'main', type: 'button', title: vm.cwd || null, onclick: () => openRow(vm.id), onkeydown: (e) => rowKey(e, vm.id), ondblclick: (e) => startEdit(vm.id, e.target.closest('b') ? 'label' : 'name') },
-          av, h('span', { class: 'tx' }, h('span', { class: 't1' + (both ? '' : ' solo') }, both ? h('b', {}, label) : null, h('span', {}, name)), secondLine(vm, kind, now))),
+        h('button', { class: 'main', type: 'button', title: vm.cwd || null, onclick: () => openRow(vm.id), onkeydown: (e) => rowKey(e, vm.id), ondblclick: (e) => { clearTimeout(openTimer); startEdit(vm.id, e.target.closest('.gl') ? 'label' : 'name'); } },
+          av, h('span', { class: 'tx' }, h('span', { class: 't1' }, both ? h('span', { class: 'gl' }, label) : null, h('span', {}, name)), secondLine(vm, kind, now))),
         h('button', { class: 'side', type: 'button', 'aria-label': `${fullName(vm)}: 끌어서 고정하거나 오른쪽으로 밀어 읽지 않음으로 표시`, onkeydown: (e) => rowKey(e, vm.id) },
           h('span', { class: 'time' }, when(vm.activity, now)), h('span', { class: 'grip', html: GRIP }))));
   row.addEventListener('pointerdown', (e) => startDrag(e, row, vm.id));
@@ -422,35 +457,41 @@ function view() {
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const pins = store.pins.map((id) => byId.get(id)).filter(Boolean);
   const pinned = new Set(pins.map((p) => p.id));
-  const rest = sessions.filter((s) => !pinned.has(s.id)).sort((a, b) => b.activity - a.activity);
   const kinds = new Map(sessions.map((s) => [s.id, kindOf(s)]));
-  const yellow = sessions.filter((s) => isYellow(kinds.get(s.id))).length;
-  const gray = sessions.filter((s) => kinds.get(s.id) === 'work').length;
-  const keep = (s) => filter === 'all' || (filter === 'need' ? isYellow(kinds.get(s.id)) : kinds.get(s.id) === 'work');
-  return { now, pins: pins.filter(keep), rest: rest.filter(keep), yellow, gray, arts: artifacts() };
+  const count = (test) => sessions.filter((s) => test(kinds.get(s.id))).length;
+  const keep = (s) => filter === 'all' || (filter === 'unread' ? isBlue(kinds.get(s.id)) : filter === 'need' ? kinds.get(s.id) === 'need' : kinds.get(s.id) === 'work');
+  const rest = sessions.filter((s) => !pinned.has(s.id) && keep(s)).sort((a, b) => b.activity - a.activity);
+  const quiet = (s) => filter === 'all' && kinds.get(s.id) === 'done' && now - s.activity > OLD;
+  return { now, pins: pins.filter(keep), rest: rest.filter((s) => !quiet(s)), old: rest.filter(quiet), blue: count(isBlue), yellow: count((k) => k === 'need'), gray: count((k) => k === 'work'), arts: artifacts() };
 }
 function Pill(v) {
-  return h('button', { class: 'pill', type: 'button', 'aria-label': '상황판 펼치기', onclick: toggle }, h('span', { html: CLAWD, style: 'display:flex' }), countChip(v.yellow, 'var(--yel)', '확인할 세션'), countChip(v.gray, 'var(--gry)', '작업 중인 세션'));
+  return h('button', { class: 'pill', type: 'button', 'aria-label': '상황판 펼치기', onclick: toggle }, h('span', { html: CLAWD, style: 'display:flex' }),
+    v.blue ? countChip(v.blue, 'var(--blu)', '읽지 않은 세션') : null, v.yellow ? countChip(v.yellow, 'var(--yel)', '내 답이 필요한 세션') : null, v.gray ? countChip(v.gray, 'var(--gry)', '작업 중인 세션') : null);
 }
 function Panel(v) {
   const tab = (key, label, inner) => h('button', { class: 'tab', type: 'button', 'aria-pressed': String(filter === key), 'aria-label': label, onclick: () => { filter = filter === key && key !== 'all' ? 'all' : key; render(); } }, h('span', {}, inner));
   const cdot = (c) => h('span', { class: 'cdot', style: `background:${c}` });
   const zone = h('div', { class: 'zone' + (v.pins.length ? ' has' : ''), id: 'zone' }, v.pins.map((s) => Row(s, v.now)));
+  const cas = cascade; cascade = false;
+  const older = v.old.length ? [
+    h('button', { class: 'fold', type: 'button', 'aria-expanded': String(showOld), onclick: () => { showOld = !showOld; cascade = showOld; render(); } }, h('span', {}, `이전 세션 ${v.old.length}개`), h('i', { html: CHEV, style: 'display:flex' })),
+    showOld ? v.old.map((s, i) => { const r = Row(s, v.now); if (cas) { r.classList.add('cas'); r.style.animationDelay = Math.min(i, 12) * 28 + 'ms'; } return r; }) : null] : null;
   const list = h('div', { class: 'list', id: 'list' },
-    v.rest.length || v.pins.length ? v.rest.map((s) => Row(s, v.now))
+    v.rest.length || v.pins.length || v.old.length ? [v.rest.map((s) => Row(s, v.now)), older]
       : h('p', { class: 'empty' }, fatal || (filter === 'all' ? '최근 3일 동안 실행한 세션이 없습니다. Claude Code에서 세션을 시작하면 여기에 나타납니다.' : '여기에 해당하는 세션이 지금은 없습니다.')));
   const arts = v.arts.length ? h('div', { class: 'arts' }, h('h2', {}, '아티팩트'),
-    v.arts.map((a) => h('a', { class: 'art' + (a.hot ? ' hot' : ''), href: demoMode ? null : a.url, target: '_blank', rel: 'noopener', onclick: () => { store.artSeen[a.url] = Date.now(); save(); setTimeout(render, 50); } },
+    v.arts.map((a) => h('a', { class: 'art' + (a.hot ? ' hot' : ''), href: demoMode ? null : a.url, target: '_blank', rel: 'noopener', onclick: (e) => openArtifact(a, e), oncontextmenu: (e) => artMenu(e, a) },
       h('span', { class: 'ic', html: DOC }, a.hot ? h('span', { class: 'dot', role: 'img', 'aria-label': '새로 고쳐짐' }) : null),
       h('span', { class: 'nm' }, a.title || '아티팩트 ' + a.url.slice(-6)), h('span', { class: 'time' }, when(a.ts, v.now))))) : null;
   return h('div', { class: 'panel' },
     h('div', { class: 'top', oncontextmenu: appMenu },
       h('button', { class: 'clawd', type: 'button', 'aria-label': '상황판 접기', html: CLAWD, onclick: toggle }),
       tab('all', '모든 세션', '전체'),
-      tab('need', `확인할 세션 ${v.yellow}개`, [cdot('var(--yel)'), v.yellow]),
+      tab('unread', `읽지 않은 세션 ${v.blue}개`, [cdot('var(--blu)'), v.blue]),
+      tab('need', `내 답이 필요한 세션 ${v.yellow}개`, [cdot('var(--yel)'), v.yellow]),
       tab('work', `작업 중인 세션 ${v.gray}개`, [cdot('var(--gry)'), v.gray]),
       h('div', { class: 'fill' })),
-    zone, list, arts);
+    zone, list, arts, toastText ? h('div', { class: 'toast', role: 'status' }, toastText) : null);
 }
 let mount = root, lastView = null;
 function render() {
@@ -465,9 +506,71 @@ function render() {
 }
 
 // ───────── 누르기, 고정, 읽지 않음 ─────────
+let openTimer = 0;
+function toast(text) { toastText = String(text).slice(0, 200); render(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastText = ''; render(); }, 6000); }
 function openRow(id) {
   if (Date.now() - lastClickBlock < 250) return;
   store.seen[id] = Date.now(); delete store.flags[id]; save(); render();
+  clearTimeout(openTimer); openTimer = setTimeout(() => openSession(id), 280); // 두 번 누르기(이름 바꾸기)와 겹치지 않게 잠깐 기다립니다
+}
+// Claude 데스크톱 앱에서 그 세션을 엽니다. 공식 문서의 `claude --desktop --resume <세션 ID>` 명령을 씁니다.
+async function openSession(id) {
+  if (demoMode || !desktop?.childProcess) return;
+  if (!UUID.test(id)) return toast('이 세션은 번호 형식이 달라 열 수 없습니다.');
+  const fail = (why) => toast('Claude에서 세션을 열지 못했습니다. ' + String(why || '').trim().split('\n')[0].slice(0, 120));
+  try {
+    const r = await desktop.childProcess.exec(`claude --desktop --resume ${id}`, { timeout: 20000 });
+    if (r.code !== 0) fail(r.stderr || r.stdout || `종료 코드 ${r.code}`);
+  } catch (err) { fail(err?.message || err); }
+}
+// 아티팩트는 브라우저 대신 Claude 앱으로 넘깁니다(claude:// 주소). 주소 모양이 정해진 것과 다르면 평소처럼 브라우저로 엽니다.
+const ART_LINK = /^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+$/;
+function openArtifact(a, e) {
+  store.artSeen[a.url] = Date.now(); save(); setTimeout(render, 50);
+  if (demoMode || !desktop?.childProcess || !ART_LINK.test(a.url)) return;
+  e.preventDefault();
+  const link = 'claude://' + a.url.slice(8);
+  const cmd = platform === 'win32' ? `start "" "${link}"` : platform === 'darwin' ? `open "${link}"` : `xdg-open "${link}"`;
+  desktop.childProcess.exec(cmd, { timeout: 10000 }).then((r) => { if (r.code !== 0) throw new Error(r.stderr); })
+    .catch(() => toast('Claude 앱으로 열지 못했습니다. 오른쪽 클릭하면 브라우저로 열 수 있습니다.'));
+}
+function artMenu(e, a) {
+  if (!desktop?.Menu || !ART_LINK.test(a.url)) return;
+  e.preventDefault();
+  desktop.Menu.popup([{ label: '브라우저에서 열기', href: a.url }]).catch(() => {});
+}
+// 줄이 자리를 옮길 때 이전 자리에서 새 자리로 미끄러지게 합니다. 옮긴 줄은 떠 있는 복제본이 날아가 앉습니다.
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function snapshot() {
+  const rects = new Map(); for (const r of document.querySelectorAll('.row[data-id]')) rects.set(r.dataset.id, r.getBoundingClientRect());
+  const zone = document.getElementById('zone'), list = document.getElementById('list');
+  return { rects, zh: zone?.offsetHeight || 0, mb: zone ? getComputedStyle(zone).marginBottom : '0px', lt: list?.getBoundingClientRect().top || 0 };
+}
+function settle(snap, movedId, from, snapIn) {
+  if (calm() || !snap) return;
+  const zone = document.getElementById('zone'), list = document.getElementById('list'); if (!zone || !list) return;
+  const shift = snap.lt - list.getBoundingClientRect().top, soft = 'cubic-bezier(.2, .8, .2, 1)', spring = 'cubic-bezier(.3, 1.3, .5, 1)';
+  for (const r of document.querySelectorAll('.row[data-id]')) {
+    const b = r.getBoundingClientRect();
+    if (r.dataset.id === movedId && from) {
+      const fly = h('div', { class: 'float' }, r.cloneNode(true));
+      fly.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px`;
+      document.body.append(fly); r.style.visibility = 'hidden';
+      const a = fly.animate([{ transform: `translate(${from.left - b.left}px,${from.top - b.top}px) scale(${from.width / b.width})` }, { transform: 'none' }], { duration: 300, easing: spring });
+      a.onfinish = a.oncancel = () => { fly.remove(); r.style.visibility = ''; };
+      continue;
+    }
+    const a = snap.rects.get(r.dataset.id); if (!a) continue;
+    const dy = a.top - b.top - (list.contains(r) ? shift : 0); if (Math.abs(dy) < 1) continue;
+    r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: soft });
+  }
+  const mb = getComputedStyle(zone).marginBottom;
+  if (Math.abs(zone.offsetHeight - snap.zh) > 1 || mb !== snap.mb) zone.animate([{ height: snap.zh + 'px', marginBottom: snap.mb }, { height: zone.offsetHeight + 'px', marginBottom: mb }], { duration: 260, easing: soft });
+  if (snapIn) zone.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
+}
+function movePin(id, index) {
+  const snap = snapshot(), from = snap.rects.get(id);
+  setPin(id, index); render(); settle(snap, id, from, index != null);
 }
 function setPin(id, index) {
   store.pins = store.pins.filter((p) => p !== id);
@@ -498,7 +601,7 @@ function editKey(e) {
 }
 function rowKey(e, id) {
   if (e.key === 'F2') { e.preventDefault(); startEdit(id, e.shiftKey ? 'label' : 'name'); }
-  else if (e.key === 'p' || e.key === 'P') { setPin(id, store.pins.includes(id) ? null : 0); render(); }
+  else if (e.key === 'p' || e.key === 'P') movePin(id, store.pins.includes(id) ? null : 0);
   else if (e.key === 'u' || e.key === 'U') { toggleFlag(id); render(); }
 }
 async function rowMenu(e, id) {
@@ -506,11 +609,12 @@ async function rowMenu(e, id) {
   e.preventDefault();
   const pinned = store.pins.includes(id);
   desktop.Menu.popup([
-    { label: pinned ? '고정 해제' : '맨 위에 고정', click: () => { setPin(id, pinned ? null : 0); render(); } },
+    { label: pinned ? '고정 해제' : '맨 위에 고정', click: () => movePin(id, pinned ? null : 0) },
     { label: store.flags[id] ? '읽음으로 표시' : '읽지 않음으로 표시', click: () => { toggleFlag(id); render(); } },
     { type: 'separator' },
     { label: '세션 이름 바꾸기', click: () => startEdit(id, 'name') },
     { label: '묶음 이름 바꾸기', click: () => startEdit(id, 'label') },
+    { label: '이 묶음 숨기기', click: () => { const vm = sessions.find((x) => x.id === id); if (!vm?.groupKey) return; store.hidden[vm.groupKey] = true; sessions = sessions.filter((x) => x.groupKey !== vm.groupKey); save(); render(); } },
   ]).catch(() => {});
 }
 function startDrag(e, row, id) {
@@ -526,12 +630,15 @@ function startDrag(e, row, id) {
     if (!mode) {
       if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
       mode = dx > Math.abs(dy) ? 'swipe' : 'move';
-      dragging = true; row.classList.add('drag'); try { row.setPointerCapture(ev.pointerId); } catch { /* 무시 */ }
+      dragging = true; row.classList.add('drag');
       if (mode === 'move') {
         float = h('div', { class: 'float' }, row.cloneNode(true)); float.firstChild.classList.remove('drag');
-        float.style.cssText = `left:${r0.left + 8}px;top:${r0.top}px;width:${r0.width - 16}px`;
+        float.style.cssText = `left:${r0.left + 6}px;top:${r0.top}px;width:${r0.width - 12}px`;
         document.body.append(float); row.classList.add('ghost');
-        slot = h('div', { class: 'slot' }, h('div'));
+        if (!pinned) { // 끌기 시작하면 섬이 한 칸 자라며 놓을 자리를 보여 줍니다
+          slot = h('div', { class: 'slot' }, h('div')); zone.append(slot); zone.classList.add('open');
+          requestAnimationFrame(() => slot.classList.add('open'));
+        }
       }
     }
     if (mode === 'swipe') {
@@ -542,58 +649,87 @@ function startDrag(e, row, id) {
     }
     float.style.top = r0.top + dy + 'px';
     const zr = zone.getBoundingClientRect(); const mid = r0.top + dy + 28;
-    const list = others(); index = Math.max(0, Math.min(list.length, Math.round((mid - zr.top - 28) / 56)));
+    const list = others(); const at = Math.max(0, Math.min(list.length, Math.round((mid - zr.top - 28) / 56)));
     if (pinned) {
-      const out = mid > zr.bottom + 20;
+      const out = mid > zr.bottom + 12;
       target = out ? 'unpin' : 'pin'; row.classList.toggle('gone', out);
+      if (!out) { index = at; if (row.nextElementSibling !== (list[index] || null)) zone.insertBefore(row, list[index] || null); }
     } else {
-      const near = mid < zr.bottom + 36;
-      target = near ? 'pin' : null;
-      zone.classList.toggle('has', near || list.length > 0);
-      if (near) { if (slot.nextSibling !== (list[index] || null) || slot.parentNode !== zone) zone.insertBefore(slot, list[index] || null); requestAnimationFrame(() => slot.classList.add('open')); }
-      else slot.classList.remove('open');
+      const over = mid > zr.top - 16 && mid < zr.bottom + 2; // 섬 위에 정확히 올렸을 때만 고정됩니다
+      target = over ? 'pin' : null; zone.classList.toggle('over', over);
+      if (over) { index = at; if (slot.nextElementSibling !== (list[index] || null)) zone.insertBefore(slot, list[index] || null); }
     }
   };
   const finish = (ev, cancelled) => {
-    row.removeEventListener('pointermove', move); row.removeEventListener('pointerup', up); row.removeEventListener('pointercancel', cancel);
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel);
     window.removeEventListener('keydown', esc, true);
     if (!mode) return;
     lastClickBlock = Date.now();
-    const done = () => { dragging = false; float?.remove(); renderQueued = false; render(); };
     if (mode === 'swipe') {
       row.classList.add('settle'); rowin.style.transform = ''; strip.style.width = '0px';
       if (armed && !cancelled) toggleFlag(id);
-      setTimeout(done, 190);
-    } else {
-      if (!cancelled && target === 'pin') setPin(id, index);
-      else if (!cancelled && target === 'unpin') setPin(id, null);
-      done();
+      setTimeout(() => { dragging = false; renderQueued = false; render(); }, 190);
+      return;
     }
+    const from = float.getBoundingClientRect(), snap = snapshot();
+    const pin = !cancelled && target === 'pin';
+    if (pin) setPin(id, index); else if (!cancelled && target === 'unpin') setPin(id, null);
+    float.remove(); dragging = false; renderQueued = false;
+    render(); settle(snap, id, from, pin && !pinned);
   };
   const up = (ev) => finish(ev, false), cancel = (ev) => finish(ev, true);
   const esc = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); finish(ev, true); } };
-  row.addEventListener('pointermove', move); row.addEventListener('pointerup', up); row.addEventListener('pointercancel', cancel);
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
   window.addEventListener('keydown', esc, true);
 }
 
 // ───────── 창, 알림, 트레이 ─────────
 const WINDOW_OPTIONS = { frame: false, transparent: true, alwaysOnTop: true, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, dragHeight: 0, width: 360, height: 620 };
-let overlay = false, placed = null, firstPlace = true, canNotify = false, canTray = false, lastTray = '';
+let overlay = false, placed = null, firstPlace = true, canNotify = false, canTray = false, lastTray = '', platform = '', loose = false, passing = false, placeFails = 0;
+const winInfo = {}; // 진단 파일에 적을 창 관련 기록
 function wantSize(v) {
-  if (store.collapsed) { const p = document.querySelector('.pill'); return { width: Math.ceil(p?.getBoundingClientRect().width || 150), height: 44 }; }
-  const rows = v.pins.length + v.rest.length;
-  const natural = 52 + v.pins.length * 56 + (v.pins.length ? 1 : 0) + Math.max(rows - v.pins.length, 0) * 56 + (rows ? 0 : 84) + (v.arts.length ? 15 + 30 + v.arts.length * 44 : 0) + 2;
+  if (store.collapsed) { const p = document.querySelector('.pill'); return { width: Math.ceil(p?.getBoundingClientRect().width || 150) + 2, height: 46 }; }
+  const rows = v.rest.length + (showOld ? v.old.length : 0);
+  const natural = 52 + v.pins.length * 56 + (v.pins.length ? 8 : 0) + rows * 56 + (v.old.length ? 44 : 0) + (rows || v.pins.length || v.old.length ? 0 : 84) + (v.arts.length ? 15 + 30 + v.arts.length * 44 : 0) + 2;
   return { width: 360, height: Math.max(140, Math.min(natural, (window.screen?.availHeight || 800) - 24)) };
 }
+// 화면 배율과 별개로 앱 창이 확대·축소되어 있으면 페이지의 1px과 창 크기의 1단위가 다릅니다. 그 비율을 구합니다.
+async function zoomFactor() {
+  try {
+    const [b, displays] = await Promise.all([desktop.window.getBounds(), desktop.screen.getAllDisplays()]);
+    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    const d = displays.find((x) => cx >= x.bounds.x && cx < x.bounds.x + x.bounds.width && cy >= x.bounds.y && cy < x.bounds.y + x.bounds.height) || displays[0];
+    const z = window.devicePixelRatio / (d?.scaleFactor || window.devicePixelRatio);
+    return z > 0.3 && z < 4 ? z : 1;
+  } catch { return 1; }
+}
 async function fitWindow(v) {
-  if (!overlay) return;
+  if (!desktop?.window?.place || demoMode || placeFails > 5) return;
   const s = wantSize(v); const key = s.width + 'x' + s.height;
   if (key === placed) return; placed = key;
   try {
-    if (firstPlace) { firstPlace = false; await desktop.window.place({ anchor: 'top_right', margin: 12, ...s }); }
-    else await desktop.window.place({ pin: 'top_right', ...s });
-  } catch { placed = null; }
+    const z = await zoomFactor();
+    const want = { width: Math.ceil(s.width * z), height: Math.ceil(s.height * z) };
+    let got = firstPlace ? await desktop.window.place({ anchor: 'top_right', margin: 12, ...want }) : await desktop.window.place({ pin: 'top_right', ...want });
+    firstPlace = false;
+    const off = (g) => !g || Math.abs(g.width - want.width) > 3 || Math.abs(g.height - want.height) > 3;
+    winInfo.place = `요청 ${want.width}x${want.height}, 결과 ${got?.width}x${got?.height}, 배율 ${z.toFixed(3)}`;
+    if (off(got)) { // 크기가 안 바뀌면 다른 방법으로 한 번 더 시도합니다
+      const b = await desktop.window.getBounds();
+      await desktop.window.setBounds({ x: Math.round(b.x + b.width - want.width), y: b.y, width: want.width, height: want.height });
+      got = await desktop.window.getBounds(); winInfo.setBounds = `결과 ${got.width}x${got.height}`;
+    }
+    loose = off(got); placeFails = 0;
+  } catch (err) { placed = null; placeFails++; loose = true; winInfo.placeError = String(err?.message || err).slice(0, 120); }
+  if (!loose && passing) { passing = false; desktop.window.setIgnoreMouseEvents(false).catch(() => {}); }
 }
+// 창이 내용보다 크게 남으면, 빈 곳에서는 마우스가 뒤 창으로 통과하게 합니다.
+window.addEventListener('mousemove', (e) => {
+  if (!overlay || !loose || dragging) return;
+  const on = !!e.target?.closest?.('.pill, .panel, .gate, .float');
+  if (on === !passing) return;
+  passing = !on; desktop.window.setIgnoreMouseEvents(passing, passing ? { forward: true } : undefined).catch(() => { passing = false; });
+});
 function toggle() { store.collapsed = !store.collapsed; save(); render(); }
 function iconPng(size, dotColor) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
@@ -606,8 +742,8 @@ function iconPng(size, dotColor) {
 }
 function updateTray(v) {
   if (!canTray) return;
-  const key = v.yellow + ':' + v.gray; if (key === lastTray) return; lastTray = key;
-  desktop.tray.set({ icon: iconPng(64, v.yellow ? '#f5b83d' : null), iconIsTemplate: false, toolTip: `확인할 세션 ${v.yellow} · 작업 중 ${v.gray}`, click: () => desktop.window.show().catch(() => {}) }).catch(() => { canTray = false; });
+  const key = v.blue + ':' + v.yellow + ':' + v.gray; if (key === lastTray) return; lastTray = key;
+  desktop.tray.set({ icon: iconPng(64, v.yellow ? '#f5b83d' : v.blue ? '#257de0' : null), iconIsTemplate: false, toolTip: `읽지 않음 ${v.blue} · 답 필요 ${v.yellow} · 작업 중 ${v.gray}`, click: () => desktop.window.show().catch(() => {}) }).catch(() => { canTray = false; });
 }
 const prevKind = new Map(); const prevArt = new Map(); let primed = false;
 function notifyChanges() {
@@ -624,26 +760,56 @@ function notifyChanges() {
 async function appMenu(e) {
   if (!desktop?.Menu) return; e.preventDefault();
   desktop.Menu.popup([
-    { label: '진단 파일 만들기', click: () => diagnose().catch(console.error) },
+    { label: store.showAuto ? '예약 실행 세션 숨기기' : '예약 실행 세션도 보이기', click: () => { store.showAuto = !store.showAuto; save(); scanAt = 0; tick(); } },
+    { label: '숨긴 묶음 모두 보이기', enabled: Object.keys(store.hidden || {}).length > 0, click: () => { store.hidden = {}; save(); tick(); } },
+    { type: 'separator' },
+    { label: '진단 파일 만들기', click: () => diagnose().catch((err) => toast('진단 파일을 만들지 못했습니다. ' + (err?.message || err))) },
     { label: '권한 설정', click: () => desktop.permissions.manage().catch(() => {}) },
   ]).catch(() => {});
 }
 // 내용은 빼고 구조(파일 수, 항목 이름, 상태 값)만 적은 진단 파일을 만들어 엽니다.
 async function diagnose() {
   const out = [`세션 상황판 진단  ${new Date().toISOString()}`, `platform: ${await desktop.os.platform().catch(() => '?')}`];
+  const safe = async (label, fn) => { try { out.push(`${label}: ${JSON.stringify(await fn())}`); } catch (err) { out.push(`${label}: 실패 ${String(err?.message || err).slice(0, 100)}`); } };
+  out.push('[창]', `overlay=${overlay} loose=${loose} placeFails=${placeFails} 기록=${JSON.stringify(winInfo)}`, `페이지 ${window.innerWidth}x${window.innerHeight} 바깥 ${window.outerWidth}x${window.outerHeight} dpr=${window.devicePixelRatio} screen=${window.screen.width}x${window.screen.height} avail=${window.screen.availWidth}x${window.screen.availHeight}`);
+  await safe('권한', () => desktop.permissions.state());
+  await safe('창 설정', () => desktop.window.getOptions());
+  await safe('창 위치', () => desktop.window.getBounds());
+  await safe('화면', async () => (await desktop.screen.getAllDisplays()).map((d) => ({ bounds: d.bounds, workArea: d.workArea, scaleFactor: d.scaleFactor })));
+  await safe('claude 명령', async () => { const r = await desktop.childProcess.exec('claude --version', { timeout: 15000 }); return { code: r.code, out: (r.stdout || r.stderr).trim().slice(0, 60) }; });
+  out.push('[폴더]');
   const tryDir = async (p) => { try { const d = await fs.readdir(p); return `${p}: 항목 ${d.length}개`; } catch (err) { return `${p}: ${String(err?.message || err).slice(0, 80)}`; } };
-  out.push(await tryDir('~/.claude/sessions'), await tryDir('~/.claude/projects'), await tryDir('~/.claude/jobs'), await tryDir('~/AppData/Roaming/Claude/claude-code-sessions'), await tryDir('~/Library/Application Support/Claude/claude-code-sessions'));
-  out.push(`등록된 실행 중 세션: ${live.size}`);
-  for (const L of live.values()) out.push(`  status=${L.status} waitingFor=${L.waitingFor ?? '-'} kind=${L.kind ?? '-'} entrypoint=${L.entrypoint ?? '-'} keys=${Object.keys(L).join(',')}`);
-  out.push(`기록 파일: ${files.size}개, 화면에 올린 세션: ${sessions.length}개`);
-  const newest = [...files.values()].sort((a, b) => b.mtime - a.mtime)[0];
+  out.push(await tryDir('~/.claude/sessions'), await tryDir('~/.claude/projects'), await tryDir('~/.claude/jobs'), await tryDir('~/.claude/scheduled-tasks'));
+  // Claude 데스크톱 앱이 자기 세션 목록을 어디에 두는지 찾기 위해, 폴더 이름과 항목 이름(값은 빼고)만 적습니다.
+  for (const base of ['~/AppData/Roaming/Claude', '~/Library/Application Support/Claude']) {
+    let top; try { top = await fs.readdir(base); } catch { continue; }
+    out.push(`${base}: 폴더 ${top.filter((d) => d.isDirectory).map((d) => d.name).join(', ')}`);
+    for (const d of top.filter((x) => x.isDirectory && /session|code|agent/i.test(x.name))) {
+      let dir = `${base}/${d.name}`, depth = 0, found = null, shape = [];
+      while (depth < 4 && !found) {
+        let list; try { list = await fs.readdir(dir); } catch { break; }
+        const jsons = list.filter((f) => f.isFile && f.name.endsWith('.json'));
+        shape.push(`깊이${depth}: 폴더 ${list.filter((f) => f.isDirectory).length}개, json ${jsons.length}개`);
+        if (jsons.length) found = `${dir}/${jsons[0].name}`; else { const next = list.find((f) => f.isDirectory); if (!next) break; dir += '/' + next.name; depth++; }
+      }
+      out.push(`  ${d.name} → ${shape.join(' / ')}`);
+      if (found) { try { const st = await fs.stat(found); if (st.size < 2 * 1024 * 1024) { const j = JSON.parse(await fs.readFile(found, 'utf8')); out.push(`  ${d.name} 파일 이름꼴: ${found.split('/').pop().replace(/[0-9a-f]{8}-[0-9a-f-]{27}/i, '<id>')}`, `  ${d.name} 항목 이름: ${Object.keys(j).join(',')}`); } } catch (err) { out.push(`  ${d.name} 읽기 실패: ${String(err?.message || err).slice(0, 60)}`); } }
+    }
+  }
+  out.push('[세션]', `등록된 실행 중 세션: ${live.size}`);
+  for (const L of live.values()) out.push(`  status=${L.status} waitingFor=${L.waitingFor ?? '-'} kind=${L.kind ?? '-'} entrypoint=${L.entrypoint ?? '-'} 화면에있음=${sessions.some((x) => x.id === L.sessionId)} keys=${Object.keys(L).join(',')}`);
+  out.push(`기록 파일: ${files.size}개 (그중 예약 실행 폴더 ${[...files.values()].filter((f) => AUTO_DIR.test(f.dir || '')).length}개), 화면에 올린 세션: ${sessions.length}개, 숨긴 묶음: ${Object.keys(store.hidden || {}).length}개`);
+  const shown = new Set(sessions.map((x) => x.id));
+  const newest = [...files.entries()].filter(([id]) => shown.has(id)).sort((a, b) => b[1].mtime - a[1].mtime)[0]?.[1];
   if (newest) {
     try {
-      const counts = {}; for (const line of (await fs.readFile(newest.path, 'utf8')).split('\n')) { try { const t = JSON.parse(line).type; counts[t] = (counts[t] || 0) + 1; } catch { /* 빈 줄 */ } }
-      out.push(`가장 최근 기록의 줄 종류: ${JSON.stringify(counts)}`, `가장 최근 기록 크기: ${newest.size}바이트`);
+      const counts = {}, keys = new Set(), entry = new Set(); let first = null;
+      for (const line of (await fs.readFile(newest.path, 'utf8')).split('\n')) { try { const e = JSON.parse(line); counts[e.type] = (counts[e.type] || 0) + 1; for (const k of Object.keys(e)) keys.add(k); if (e.entrypoint) entry.add(e.entrypoint); first ??= e; } catch { /* 빈 줄 */ } }
+      out.push(`가장 최근 기록의 줄 종류: ${JSON.stringify(counts)}`, `가장 최근 기록의 항목 이름: ${[...keys].sort().join(',')}`, `entrypoint 값: ${[...entry].join(',') || '-'}`, `가장 최근 기록 크기: ${newest.size}바이트`);
+      const side = await fs.readdir(newest.path.slice(0, -6)).catch(() => []); out.push(`세션 폴더 안의 폴더: ${side.filter((f) => f.isDirectory).map((f) => f.name).join(', ') || '-'}`);
     } catch (err) { out.push(`가장 최근 기록 읽기 실패: ${String(err?.message || err).slice(0, 80)}`); }
   }
-  for (const s of sessions) out.push(`  세션 state=${s.state} 제목있음=${s.title !== '이름 없는 세션'} 진행=${s.progress ? s.progress.done + '/' + s.progress.total : '-'} 아티팩트=${s.arts.length}`);
+  for (const s of sessions) out.push(`  세션 state=${s.state} 제목있음=${s.title !== '이름 없는 세션'} 진행=${s.progress ? s.progress.done + '/' + s.progress.total : '-'} 보조작업=${s.helpers || 0} 아티팩트=${s.arts.length} 번호형식맞음=${UUID.test(s.id)}`);
   await fs.mkdir('~/.claude-board', { recursive: true });
   await fs.writeFile('~/.claude-board/diagnostic.txt', out.join('\n'), 'utf8');
   await desktop.shell.openPath('~/.claude-board/diagnostic.txt').catch(() => desktop.shell.showItemInFolder('~/.claude-board/diagnostic.txt'));
@@ -659,7 +825,7 @@ async function tick() {
     if (now - scanAt > 60000 || [...live.keys()].some((id) => !files.has(id))) { const err = await scanFiles(); scanAt = now; fatal = err && !okLive ? `Claude Code 기록 폴더(~/.claude)를 읽지 못했습니다. ${err.slice(0, 80)}` : null; }
     else await restatLive();
     if (!sums.size) { sessions = build(now); render(); } // 첫 화면은 제목 없이 먼저 띄웁니다
-    await refreshSummaries(wanted(now), now);
+    await refreshSummaries(wanted(now), now); await refreshSubs().catch(() => {});
     sessions = build(now); notifyChanges(); render();
   } catch (err) { console.error(err); }
   finally { ticking = false; }
@@ -670,6 +836,7 @@ function gate(title, text, label, action) {
 async function startApp() {
   document.body.classList.add('app', 'framed');
   desktop.app.dock.setIcon(iconPng(256)).catch(console.error);
+  desktop.os.platform().then((p) => { platform = p; }).catch(() => {});
   const begin = async () => {
     const st = await desktop.permissions.state().catch(() => ({}));
     if (st['full-access'] !== 'granted') {
@@ -685,8 +852,9 @@ async function startApp() {
         const res = await desktop.window.setOptions(WINDOW_OPTIONS);
         if (res.reloading) return;
         overlay = res.applied === 'now';
+        winInfo.setOptions = `applied=${res.applied} reloading=${res.reloading}`;
         if (!overlay) return gate('세션 상황판', '창 모양은 앱을 다시 열면 적용됩니다. 트레이 아이콘을 오른쪽 클릭해 끝낸 뒤 다시 열어 주십시오.', '그대로 계속', () => { run(); });
-      } catch (err) { console.warn('떠 있는 창을 쓸 수 없습니다', err); }
+      } catch (err) { console.warn('떠 있는 창을 쓸 수 없습니다', err); winInfo.setOptionsError = String(err?.message || err).slice(0, 120); }
     }
     canNotify = now.notifications === 'granted'; canTray = now['menu-bar'] === 'granted';
     if (now.shortcuts === 'granted') desktop.globalShortcut.register('Alt+Shift+S', () => { desktop.window.show().catch(() => {}); toggle(); }).catch(() => {});
@@ -703,14 +871,15 @@ async function startApp() {
 function startDemo(installState) {
   document.body.classList.add('demo');
   const now = Date.now(), m = (n) => now - n * MIN;
-  demoMode = true; Object.assign(store, fresh(), { baseline: now - 6 * 60 * MIN, pins: ['d1', 'd2'] });
+  demoMode = true; Object.assign(store, fresh(), { baseline: now - 20 * 60 * MIN, pins: ['d1', 'd2'] });
   const art = (id, title, ts) => ({ url: 'https://claude.ai/artifact/' + id, title, ts });
   sessions = [
     { id: 'd1', folder: '가나메디', groupKey: '가나메디', title: '시장 조사 보고서', state: 'idle', preview: '창고 요건은 기관에 질의하기로 했습니다', ask: false, activity: m(1500), doneAt: m(1500), arts: [] },
     { id: 'd2', folder: 'NAMI', groupKey: 'nami', title: 'Website Redesign', state: 'busy', progress: { done: 3, total: 7 }, activity: m(2), since: m(9), doneAt: 0, arts: [art('demoA', '랜딩 페이지 시안', m(1))] },
     { id: 'd3', folder: '다라덴탈', groupKey: '다라덴탈', title: '변경 신청서 작성', state: 'waiting', preview: '구성품을 추가할까요?', ask: true, activity: m(0.2), doneAt: m(0.2), arts: [] },
     { id: 'd4', folder: '다라덴탈', groupKey: '다라덴탈', title: 'Review Reply', state: 'idle', preview: '답변 초안이 준비됐습니다', ask: false, activity: m(8), doneAt: m(8), arts: [] },
-    { id: 'd5', folder: '가나메디', groupKey: '가나메디', title: 'Data Cleanup', state: 'busy', progress: { done: 5, total: 6 }, activity: m(12), since: m(30), doneAt: 0, arts: [] },
+    { id: 'd9', folder: '사내', groupKey: '사내', title: '회의록 정리', state: 'idle', preview: '결정 사항 세 가지를 정리했습니다', ask: false, activity: m(95), doneAt: m(95), arts: [] },
+    { id: 'd5', folder: '가나메디', groupKey: '가나메디', title: 'Data Cleanup', state: 'busy', helpers: 2, activity: m(12), since: m(30), doneAt: 0, arts: [] },
     { id: 'd6', folder: 'NAMI', groupKey: 'nami', title: '업무일지', state: 'idle', preview: '메일 8통을 처리했습니다', ask: false, activity: m(400), doneAt: m(400), arts: [art('demoB', '업무 현황', m(400))] },
     { id: 'd7', folder: '가나메디', groupKey: '가나메디', title: '규격 점검표', state: 'off', preview: '점검표 파일을 만들었습니다', ask: false, activity: m(1400), doneAt: m(1400), arts: [art('demoC', '규격 점검표', m(1400))] },
     { id: 'd8', folder: '사내', groupKey: '사내', title: '견적서 초안', state: 'off', preview: '초안을 보냈습니다', ask: false, activity: m(2900), doneAt: m(2900), arts: [] },
