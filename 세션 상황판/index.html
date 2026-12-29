@@ -309,13 +309,13 @@ function parseTranscript(text) {
   const pv = question ? { preview: String(question.input?.questions?.[0]?.question || '질문이 있습니다').slice(0, 120), ask: true } : previewOf(lastAsst);
   const short = (t) => t ? plain(t).split('\n').map((x) => x.trim()).find(Boolean)?.slice(0, 40) || null : null;
   const title = custom || ai || summary || short(firstUser) || short(lastPrompt);
-  return { title, cwd, preview: pv.preview, ask: pv.ask, waitingAsk: !!question, progress, arts: [...arts.values()], lastTs: talkTs || lastTs };
+  return { title, titled: !!(custom || ai || summary), cwd, preview: pv.preview, ask: pv.ask, waitingAsk: !!question, progress, arts: [...arts.values()], lastTs: talkTs || lastTs };
 }
 
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
 const KEY = 'session-board.v1';
 const STATE_FILE = '~/.claude-board/state.json';
-const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, size: null, pos: null, openWay: null, baseline: Date.now() });
+const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, baseline: Date.now() });
 const store = fresh();
 let desktop = null, fs = null, saveTimer = 0, demoMode = false;
 function loadLocal() { try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 저장소가 없어도 동작합니다 */ } }
@@ -397,35 +397,48 @@ async function refreshSubs() {
     rec.running = running; subs.set(id, rec);
   });
 }
-// 읽기 한도를 넘는 큰 기록은 통째로 읽을 수 없어서, 앞 0.5MB와 끝 6MB만 임시 파일로 떼어 읽습니다.
+// 큰 기록을 통째로 읽으면 Claude 앱까지 느려지므로, 3MB를 넘으면 앞 256KB와 끝 2.5MB만 임시 파일로 떼어 읽습니다.
 const SAFE_DIR = /^[A-Za-z0-9._-]{1,200}$/;
 async function readEnds(f, id) {
   if (!desktop?.childProcess || !SAFE_DIR.test(f.dir || '') || !UUID.test(id)) throw new Error('큰 기록을 읽을 수 없습니다');
   await fs.mkdir('~/.claude-board', { recursive: true });
   const win = platform === 'win32';
   const cmd = win
-    ? `powershell -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $src=Join-Path $env:USERPROFILE '.claude\\projects\\${f.dir}\\${id}.jsonl'; $dst=Join-Path $env:USERPROFILE '.claude-board\\tail.tmp'; $s=[IO.File]::Open($src,'Open','Read','ReadWrite'); $o=[IO.File]::Create($dst); $h=[Math]::Min($s.Length,524288); $b=New-Object byte[] $h; $n=$s.Read($b,0,$h); $o.Write($b,0,$n); $o.WriteByte(10); $t=[Math]::Min($s.Length-$n,6291456); $null=$s.Seek(-$t,'End'); $b=New-Object byte[] $t; $p=0; while($p -lt $t){$r=$s.Read($b,$p,$t-$p); if($r -le 0){break}; $p+=$r}; $o.Write($b,0,$p); $o.Close(); $s.Close()"`
-    : `{ head -c 524288 "$HOME/.claude/projects/${f.dir}/${id}.jsonl"; echo; tail -c 6291456 "$HOME/.claude/projects/${f.dir}/${id}.jsonl"; } > "$HOME/.claude-board/tail.tmp"`;
+    ? `powershell -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $src=Join-Path $env:USERPROFILE '.claude\\projects\\${f.dir}\\${id}.jsonl'; $dst=Join-Path $env:USERPROFILE '.claude-board\\tail.tmp'; $s=[IO.File]::Open($src,'Open','Read','ReadWrite'); $o=[IO.File]::Create($dst); $h=[Math]::Min($s.Length,262144); $b=New-Object byte[] $h; $n=$s.Read($b,0,$h); $o.Write($b,0,$n); $o.WriteByte(10); $t=[Math]::Min($s.Length-$n,2621440); $null=$s.Seek(-$t,'End'); $b=New-Object byte[] $t; $p=0; while($p -lt $t){$r=$s.Read($b,$p,$t-$p); if($r -le 0){break}; $p+=$r}; $o.Write($b,0,$p); $o.Close(); $s.Close()"`
+    : `{ head -c 262144 "$HOME/.claude/projects/${f.dir}/${id}.jsonl"; echo; tail -c 2621440 "$HOME/.claude/projects/${f.dir}/${id}.jsonl"; } > "$HOME/.claude-board/tail.tmp"`;
   const r = await desktop.childProcess.exec(cmd, { timeout: 30000 });
   if (r.code !== 0) throw new Error('큰 기록의 끝부분을 떼지 못했습니다');
   return fs.readFile('~/.claude-board/tail.tmp', 'utf8');
 }
-const tooBig = new Set();
+const tooBig = new Set(), BIG = 3 * 1024 * 1024;
 async function readTranscript(f, id) {
+  if (f.size > BIG) tooBig.add(id);
   if (!tooBig.has(id)) { try { return await fs.readFile(f.path, 'utf8'); } catch (err) { if (!/^EFBIG/.test(String(err?.message || ''))) throw err; tooBig.add(id); } }
   return readEnds(f, id);
 }
 async function refreshSummaries(ids, now) {
   for (const id of ids) {
     const f = files.get(id); if (!f) continue;
-    const key = f.mtime + ':' + f.size; const have = sums.get(id);
+    const key = String(f.size); const have = sums.get(id); // 기록은 뒤에 덧붙기만 하므로 크기가 같으면 내용도 같습니다
     if (have?.key === key) continue;
-    const busy = live.get(id)?.status === 'busy';
-    if (have && (busy || tooBig.has(id)) && now - (have.at || 0) < (tooBig.has(id) ? 45000 : 20000)) continue;
+    const busy = live.get(id)?.status === 'busy', big = f.size > BIG || tooBig.has(id);
+    if (have && now - (have.at || 0) < (busy ? (big ? 60000 : 20000) : have.failed ? 60000 : 0)) continue;
     try {
-      const s = parseTranscript(await readTranscript(f, id));
+      let s; const memo = store.memo?.[id];
+      if (big && !memo && !tooBig.has(id) && f.size <= 64 * 1024 * 1024) { // 큰 기록은 처음 한 번만 통째로 읽어 아티팩트와 제목을 기억해 둡니다
+        try { s = parseTranscript(await fs.readFile(f.path, 'utf8')); } catch (err) { if (!/^EFBIG/.test(String(err?.message || ''))) throw err; tooBig.add(id); }
+      }
+      if (!s) {
+        s = parseTranscript(await readTranscript(f, id));
+        if (big && memo) { // 끝부분에서 새로 본 것을 기억해 둔 것에 합칩니다
+          const arts = new Map((memo.arts || []).map((a) => [a.url, a]));
+          for (const a of s.arts) { const old = arts.get(a.url); arts.set(a.url, { url: a.url, title: a.title || old?.title || null, ts: Math.max(a.ts || 0, old?.ts || 0) }); }
+          s.arts = [...arts.values()]; if (!s.titled && memo.title) s.title = memo.title;
+        }
+      }
+      if (big) { (store.memo ||= {})[id] = { title: s.title, arts: s.arts.slice(-40) }; save(); }
       sums.set(id, { key, at: now, ...s });
-    } catch (err) { if (!have) sums.set(id, { key, at: now, title: null, preview: '', arts: [], lastTs: f.mtime, err: String(err?.message || err) }); }
+    } catch (err) { sums.set(id, { title: null, preview: '', arts: [], lastTs: 0, ...(have || {}), key: have ? have.key : key, at: now, failed: true, err: String(err?.message || err).slice(0, 120) }); }
   }
 }
 function build(now) {
@@ -642,7 +655,7 @@ let probeLog = '';
 async function probeWays(id, i = 0) {
   const L = live.get(id), ways = linkWays(L), name = (sessions.find((x) => x.id === id)?.title || '').slice(0, 24);
   if (!ways.length) { probeLog = '번호 없음'; return toast('이 세션에는 Claude 앱이 붙인 번호가 없어 바로가기 방법을 시험할 수 없습니다.'); }
-  if (i >= ways.length) { store.openWay = 'none'; save(); probeLog = `모두 실패(${ways.length}가지)`; return toast('시험한 방법 중에는 세션이 열리는 것이 없었습니다. 진단 파일을 다시 만들어 보내 주십시오.', { label: '진단 파일 만들기', run: () => diagnose().catch(() => {}) }); }
+  if (i >= ways.length) { if (!ways.some((w) => w.key === store.openWay)) store.openWay = 'none'; save(); probeLog = `모두 실패(${ways.length}가지)`; return toast(store.openWay === 'none' ? '시험한 방법 중에는 세션이 열리는 것이 없었습니다. 진단 파일을 다시 만들어 보내 주십시오.' : '남은 방법은 모두 열리지 않았습니다. 처음에 열린 방법을 그대로 씁니다.', { label: '진단 파일 만들기', run: () => diagnose().catch(() => {}) }); }
   try { await runLink(ways[i].url); } catch { /* 다음 방법으로 */ }
   toast(`시험 ${i + 1}/${ways.length}: Claude 앱에 「${name}」 세션이 열렸습니까?`, [
     { label: '열림', run: () => { store.openWay = ways[i].key; save(); probeLog = `성공 ${ways[i].key}`; toast('이제 세션 줄을 누르면 이 방법으로 엽니다.'); } },
@@ -969,7 +982,7 @@ async function appMenu(e) {
     { label: store.showAuto ? '예약 실행 세션 숨기기' : '예약 실행 세션도 보이기', click: () => { store.showAuto = !store.showAuto; save(); scanAt = 0; tick(); } },
     { label: '숨긴 묶음 모두 보이기', enabled: Object.keys(store.hidden || {}).length > 0, click: () => { store.hidden = {}; save(); tick(); } },
     { type: 'separator' },
-    { label: '세션 바로가기 방법 다시 찾기', enabled: sessions.some((x) => live.get(x.id)?.entrypoint === 'claude-desktop'), click: () => { const t = sessions.find((x) => live.get(x.id)?.entrypoint === 'claude-desktop'); if (t) probeWays(t.id); } },
+    { label: store.openWay && store.openWay !== 'none' ? '세션 바로가기의 다른 방법 시험' : '세션 바로가기 방법 찾기', enabled: sessions.some((x) => live.get(x.id)?.entrypoint === 'claude-desktop'), click: () => { const t = sessions.find((x) => live.get(x.id)?.entrypoint === 'claude-desktop'); if (!t) return; const at = linkWays(live.get(t.id)).findIndex((w) => w.key === store.openWay); probeWays(t.id, at >= 0 && at + 1 < linkWays(live.get(t.id)).length ? at + 1 : 0); } },
     { label: 'Claude Code 명령줄 로그인', enabled: platform === 'win32', click: openLogin },
     { label: '진단 파일 만들기', click: () => diagnose().catch((err) => toast('진단 파일을 만들지 못했습니다. ' + (err?.message || err))) },
     { label: '권한 설정', click: () => desktop.permissions.manage().catch(() => {}) },
@@ -1020,6 +1033,7 @@ async function diagnose() {
       if (found) { try { const st = await fs.stat(found); if (st.size < 2 * 1024 * 1024) { const j = JSON.parse(await fs.readFile(found, 'utf8')); out.push(`  ${d.name} 파일 자리: 깊이 ${depth}, 이름꼴 ${found.split('/').pop().replace(/[0-9a-f]{8}-[0-9a-f-]{27}/i, '<uuid>')}`, `  ${d.name} 항목과 값의 모양: ${Object.entries(j).slice(0, 40).map(([k, v]) => `${k}=${typeof v === 'string' && /title|name|prompt|summary|message|text|mail|user|label|desc/i.test(k) ? `글 ${v.length}자` : shapeOf(v)}`).join(', ')}`); } } catch (err) { out.push(`  ${d.name} 읽기 실패: ${String(err?.message || err).slice(0, 60)}`); } }
     }
   }
+  out.push('[읽기]', `큰 기록(3MB 초과): ${[...files.entries()].filter(([id, f]) => sessions.some((x) => x.id === id) && f.size > BIG).length}개, 화면에 올린 기록 합계 ${Math.round([...files.entries()].filter(([id]) => sessions.some((x) => x.id === id)).reduce((a, [, f]) => a + f.size, 0) / 1048576)}MB, 읽기 실패 ${[...sums.values()].filter((v) => v.failed).length}개 ${[...new Set([...sums.values()].filter((v) => v.failed).map((v) => v.err))].slice(0, 3).join(' | ')}`);
   out.push('[세션]', `등록된 실행 중 세션: ${live.size}`, `바로가기 방법: 저장=${store.openWay ?? '-'} 시험=${probeLog || '-'}`);
   { const hosts = [...live.values()].map((L) => L.hostSessionId).filter(Boolean); out.push(`hostSessionId: ${hosts.length}개 중 서로 다른 것 ${new Set(hosts).size}개`); }
   for (const L of [...live.values()].slice(0, 3)) out.push(`  값의 모양: ${['hostSessionId', 'bridgeSessionId', 'pidDomain', 'peerProtocol', 'peerFeatures', 'nameSource', 'kind'].map((k) => `${k}=${L[k] === undefined ? '없음' : shapeOf(L[k])}`).join(', ')}, host=session? ${L.hostSessionId === L.sessionId}`);
@@ -1089,7 +1103,7 @@ async function startApp() {
   const run = async () => {
     if (overlay) document.body.classList.remove('framed');
     fs = desktop.fs; await loadFile(); applySize(); save();
-    await tick(); setInterval(tick, 2500);
+    await tick(); setInterval(tick, 3000);
     setInterval(() => { if (!document.hidden) render(); }, 30000);
   };
   begin();
