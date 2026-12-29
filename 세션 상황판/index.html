@@ -315,7 +315,7 @@ function parseTranscript(text) {
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
 const KEY = 'session-board.v1';
 const STATE_FILE = '~/.claude-board/state.json';
-const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, baseline: Date.now() });
+const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, cache: {}, baseline: Date.now() });
 const store = fresh();
 let desktop = null, fs = null, saveTimer = 0, demoMode = false;
 function loadLocal() { try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 저장소가 없어도 동작합니다 */ } }
@@ -365,6 +365,7 @@ async function scanFiles() {
     });
   });
   files.clear(); for (const [k, v] of found) files.set(k, v);
+  for (const part of ['cache', 'memo']) for (const id of Object.keys(store[part] || {})) if (!found.has(id)) delete store[part][id];
   return null;
 }
 async function restatLive() {
@@ -416,6 +417,7 @@ async function readTranscript(f, id) {
   if (!tooBig.has(id)) { try { return await fs.readFile(f.path, 'utf8'); } catch (err) { if (!/^EFBIG/.test(String(err?.message || ''))) throw err; tooBig.add(id); } }
   return readEnds(f, id);
 }
+let painted = 0;
 async function refreshSummaries(ids, now) {
   for (const id of ids) {
     const f = files.get(id); if (!f) continue;
@@ -438,13 +440,15 @@ async function refreshSummaries(ids, now) {
       }
       if (big) { (store.memo ||= {})[id] = { title: s.title, arts: s.arts.slice(-40) }; save(); }
       sums.set(id, { key, at: now, ...s });
+      const c = (store.cache ||= {}); if (c[id]?.t !== (s.title || null) || c[id]?.ts !== s.lastTs) { c[id] = { t: s.title || null, ts: s.lastTs || 0 }; save(); }
+      if (Date.now() - painted > 800) { painted = Date.now(); sessions = build(painted); render(); } // 다 읽을 때까지 기다리지 않고 읽는 대로 보여 줍니다
     } catch (err) { sums.set(id, { title: null, preview: '', arts: [], lastTs: 0, ...(have || {}), key: have ? have.key : key, at: now, failed: true, err: String(err?.message || err).slice(0, 120) }); }
   }
 }
 function build(now) {
   const out = [];
   for (const id of wanted(now)) {
-    const L = live.get(id), f = files.get(id), s = sums.get(id) || {};
+    const L = live.get(id), f = files.get(id), kept = store.cache?.[id], s = sums.get(id) || (kept ? { title: kept.t, lastTs: kept.ts } : {}); // 아직 못 읽은 세션은 지난번에 기억해 둔 제목과 시각으로 먼저 보여 줍니다
     let state = 'off';
     if (L) {
       state = L.status === 'busy' ? 'busy' : (L.status === 'waiting' || L.waitingFor) ? 'waiting' : 'idle';
@@ -460,7 +464,7 @@ function build(now) {
     const talk = s.lastTs || 0, moving = state === 'busy' || state === 'waiting';
     const doneAt = state === 'busy' ? 0 : talk || Math.max(L?.statusUpdatedAt || 0, L ? 0 : f?.mtime || 0);
     out.push({
-      id, cwd, folder, groupKey, helpers: state === 'busy' ? subs.get(id)?.running || 0 : 0, title: s.title || (typeof L?.name === 'string' && L.name.trim().slice(0, 60)) || '이름 없는 세션', state, progress: s.progress || null,
+      id, cwd, folder, groupKey, helpers: state === 'busy' ? subs.get(id)?.running || 0 : 0, title: s.title || (typeof L?.name === 'string' && L.name.trim().slice(0, 60)) || (sums.has(id) ? '이름 없는 세션' : '불러오는 중'), state, progress: s.progress || null,
       preview: state === 'waiting' && !s.waitingAsk ? '확인을 기다리고 있습니다' : s.preview || '', ask: !!s.ask, since: L?.promptedAt || L?.statusUpdatedAt || 0,
       activity: moving ? Math.max(L?.statusUpdatedAt || 0, L?.promptedAt || 0, talk) : talk || L?.promptedAt || f?.mtime || 0, doneAt, arts: s.arts || [],
     });
