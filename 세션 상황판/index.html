@@ -137,7 +137,7 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 
 .arts { flex: none; border-top: 1px solid var(--rule); padding: 6px 0 8px; }
 .arts h2 { margin: 0; padding: 8px 14px 4px; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ink2); }
-.art { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 23px; color: var(--ink); text-decoration: none; font-size: 13px; }
+.art { display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px 0 23px; color: var(--ink); text-decoration: none; font-size: 13px; }
 .art:hover { background: var(--bg2); }
 .art .ic { position: relative; display: flex; color: var(--ink2); }
 .art .ic .dot { width: 10px; height: 10px; right: -4px; background: var(--blu); }
@@ -558,7 +558,7 @@ function Panel(v) {
     v.rest.length || v.pins.length || v.old.length ? [v.rest.map((s) => Row(s, v.now)), older]
       : h('p', { class: 'empty' }, fatal || (filter === 'all' ? '최근 3일 동안 실행한 세션이 없습니다. Claude Code에서 세션을 시작하면 여기에 나타납니다.' : '여기에 해당하는 세션이 지금은 없습니다.')));
   const arts = v.arts.length ? h('div', { class: 'arts' }, h('h2', {}, '아티팩트'),
-    v.arts.map((a) => h('a', { class: 'art' + (a.hot ? ' hot' : ''), href: demoMode ? null : a.url, target: '_blank', rel: 'noopener', onclick: (e) => openArtifact(a, e), oncontextmenu: (e) => artMenu(e, a) },
+    v.arts.map((a) => h(desktop?.childProcess && !demoMode ? 'button' : 'a', { class: 'art' + (a.hot ? ' hot' : ''), ...(desktop?.childProcess && !demoMode ? { type: 'button' } : { href: demoMode ? null : a.url, target: '_blank', rel: 'noopener' }), onclick: (e) => openArtifact(a, e), oncontextmenu: (e) => artMenu(e, a) },
       h('span', { class: 'ic', html: DOC }, a.hot ? h('span', { class: 'dot', role: 'img', 'aria-label': '새로 고쳐짐' }) : null),
       h('span', { class: 'nm' }, a.title || '아티팩트 ' + a.url.slice(-6)), h('span', { class: 'time' }, when(a.ts, v.now))))) : null;
   return h('div', { class: 'panel' },
