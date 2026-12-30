@@ -353,7 +353,7 @@ function parseTranscript(text) {
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
 const KEY = 'session-board.v1';
 const STATE_FILE = '~/.claude-board/state.json';
-const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, cache: {}, away: {}, artPins: [], artGone: {}, planOpen: true, baseline: Date.now() });
+const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, keepIds: {}, keepTitles: [], artWin: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, cache: {}, away: {}, artPins: [], artGone: {}, planOpen: true, baseline: Date.now() });
 const store = fresh();
 let desktop = null, fs = null, saveTimer = 0, demoMode = false;
 function loadLocal() { try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 저장소가 없어도 동작합니다 */ } }
@@ -415,8 +415,13 @@ async function restatLive() {
 // 예약 실행이 쓰는 임시 폴더(scratch-날짜-…)의 세션은 Claude 화면의 목록에 없으므로 기본으로 뺍니다.
 const AUTO_DIR = /(^|-)scratch-\d{4}-\d{2}-\d{2}(-|$)/i, AUTO_FOLDER = /^scratch-\d{4}-\d{2}-\d{2}/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// 예약 실행 세션은 기본으로 숨기지만, 사용자가 '항상 보이기'로 골라 둔 세션과 그와 제목이 같은 다음 회차는 보여 줍니다.
+const isAuto = (id) => AUTO_DIR.test(files.get(id)?.dir || '');
+const keptAuto = (id) => !!store.keepIds?.[id] || (store.keepTitles || []).includes(sums.get(id)?.title || store.cache?.[id]?.t || '\u0000');
 function wanted(now) {
-  const auto = (id) => !store.showAuto && AUTO_DIR.test(files.get(id)?.dir || '');
+  const titled = (store.keepTitles || []).length > 0; // 제목으로 고른 것이 있으면 최근 예약 실행 기록도 읽어 제목을 확인합니다
+  const peek = titled ? new Set([...files.entries()].filter(([id, f]) => isAuto(id) && now - f.mtime < 3 * DAY).sort((a, b) => b[1].mtime - a[1].mtime).slice(0, 12).map(([id]) => id)) : new Set();
+  const auto = (id) => !store.showAuto && isAuto(id) && !store.keepIds?.[id] && !peek.has(id);
   const ids = new Set([...live.keys(), ...store.pins]);
   const recent = [...files.entries()].filter(([id, f]) => now - f.mtime < 3 * DAY && !auto(id)).sort((a, b) => b[1].mtime - a[1].mtime).slice(0, 40);
   for (const [id] of recent) ids.add(id);
@@ -497,7 +502,7 @@ function build(now) {
     const cwd = L?.cwd || s.cwd || '';
     const folder = cwd.split(/[\\/]/).filter(Boolean).pop() || '';
     const groupKey = cwd.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-    if (store.hidden?.[groupKey] || (!store.showAuto && AUTO_FOLDER.test(folder))) continue;
+    if (store.hidden?.[groupKey] || (!store.showAuto && AUTO_FOLDER.test(folder) && !keptAuto(id))) continue;
     // 앱을 다시 열면 기록 파일과 등록 파일의 시각이 함께 바뀌므로, 실제 대화가 오간 시각을 먼저 씁니다.
     const talk = s.lastTs || 0, moving = state === 'busy' || state === 'waiting';
     const doneAt = state === 'busy' ? 0 : talk || Math.max(L?.statusUpdatedAt || 0, L ? 0 : f?.mtime || 0);
@@ -851,10 +856,35 @@ function openArtifact(a, e) {
   store.artSeen[a.url] = Date.now(); save(); setTimeout(render, 50);
   if (demoMode || !desktop?.childProcess || !ART_LINK.test(a.url)) return;
   e.preventDefault();
+  if (store.artWin) return void openWindow(a.url, ART_LINK);
   const link = 'claude://' + a.url.slice(8);
   const cmd = platform === 'win32' ? `start "" "${link}"` : platform === 'darwin' ? `open "${link}"` : `xdg-open "${link}"`;
   desktop.childProcess.exec(cmd, { timeout: 10000 }).then((r) => { if (r.code !== 0) throw new Error(r.stderr); })
     .catch(() => toast('Claude 앱으로 열지 못했습니다. 오른쪽 클릭하면 브라우저로 열 수 있습니다.'));
+}
+// Claude 앱에는 밖에서 새 창을 여는 방법이 없어서, 브라우저의 앱 창(탭과 주소창이 없는 창)을 씁니다.
+const SESSION_WEB = /^https:\/\/claude\.ai\/code\/[A-Za-z0-9_-]{6,90}$/;
+let browserExe;
+async function findBrowser() {
+  if (browserExe !== undefined) return browserExe;
+  browserExe = null; if (platform !== 'win32') return null;
+  for (const name of ['chrome.exe', 'msedge.exe']) for (const hive of ['HKCU', 'HKLM']) {
+    try {
+      const r = await desktop.childProcess.exec(utf8(`reg query "${hive}\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${name}" /ve`), { timeout: 10000 });
+      const path = (r.stdout || '').split(/\r?\n/).find((l) => /REG_SZ/.test(l))?.replace(/^.*REG_SZ\s*/, '').trim().replace(/^"|"$/g, '');
+      if (r.code === 0 && path && /^[A-Za-z]:\\[^"%&|<>^]+\.exe$/i.test(path)) return browserExe = path;
+    } catch { /* 다음 후보 */ }
+  }
+  return null;
+}
+async function openWindow(url, rule) {
+  if (demoMode || !desktop?.childProcess || !rule.test(url || '')) return;
+  try {
+    const exe = await findBrowser();
+    if (!exe) return toast('별도 창으로 열 브라우저(Chrome 또는 Edge)를 찾지 못했습니다.');
+    const r = await desktop.childProcess.exec(`start "" "${exe}" --app="${url}"`, { timeout: 15000 });
+    if (r.code !== 0) toast('별도 창을 열지 못했습니다.');
+  } catch (err) { toast('별도 창을 열지 못했습니다. ' + String(err?.message || err).slice(0, 80)); }
 }
 function artMenu(e, a) {
   if (!desktop?.Menu || !ART_LINK.test(a.url)) return;
@@ -863,6 +893,7 @@ function artMenu(e, a) {
     { label: a.pinned ? '고정 해제' : '맨 위에 고정', click: () => { setArt(a, a.pinned ? 'unpin' : 'pin'); render(); } },
     { label: '목록에서 치우기', click: () => { setArt(a, 'gone'); render(); } },
     { type: 'separator' },
+    { label: store.artWin ? 'Claude 앱에서 열기' : '별도 창으로 열기', click: () => { if (store.artWin) { const keep = store.artWin; store.artWin = false; openArtifact(a, { preventDefault() {} }); store.artWin = keep; } else openWindow(a.url, ART_LINK); } },
     { label: '브라우저에서 열기', href: a.url }]).catch(() => {});
 }
 // 줄이 자리를 옮길 때 이전 자리에서 새 자리로 미끄러지게 합니다. 옮긴 줄은 떠 있는 복제본이 날아가 앉습니다.
@@ -938,9 +969,17 @@ function rowKey(e, id) {
 async function rowMenu(e, id) {
   if (!desktop?.Menu) return;
   e.preventDefault();
-  const pinned = store.pins.includes(id);
+  const pinned = store.pins.includes(id), L = live.get(id), web = APP_ID.test(L?.bridgeSessionId || '') ? `https://claude.ai/code/${L.bridgeSessionId}` : null;
+  const title = sums.get(id)?.title || store.cache?.[id]?.t || null, keep = keptAuto(id);
+  const setKeep = () => {
+    if (keep) { delete store.keepIds[id]; store.keepTitles = (store.keepTitles || []).filter((t) => t !== title); }
+    else { (store.keepIds ||= {})[id] = true; if (title && !(store.keepTitles ||= []).includes(title)) store.keepTitles.push(title); }
+    save(); scanAt = 0; tick();
+  };
   desktop.Menu.popup([
     { label: pinned ? '고정 해제' : '맨 위에 고정', click: () => movePin(id, pinned ? null : 0) },
+    { label: '별도 창으로 열기 (웹 화면, 시험용)', enabled: !!web, click: () => openWindow(web, SESSION_WEB) },
+    ...(isAuto(id) ? [{ label: '예약 실행을 숨겨도 이 세션은 보이기', type: 'checkbox', checked: keep, click: setKeep }] : []),
     { label: store.flags[id] ? '읽음으로 표시' : '읽지 않음으로 표시', click: () => { toggleFlag(id); render(); } },
     { type: 'separator' },
     { label: store.away?.[id] ? '목록으로 되돌리기' : '이전 세션으로 치우기', click: () => { sendAway(id, !store.away?.[id]); render(); } },
@@ -1142,6 +1181,7 @@ async function appMenu(e) {
   desktop.Menu.popup([
     { label: store.showAuto ? '예약 실행 세션 숨기기' : '예약 실행 세션도 보이기', click: () => { store.showAuto = !store.showAuto; save(); scanAt = 0; tick(); } },
     { label: '치운 세션과 아티팩트 다시 보이기', enabled: Object.keys(store.away || {}).length + Object.keys(store.artGone || {}).length > 0, click: () => { store.away = {}; store.artGone = {}; save(); render(); } },
+    { label: '아티팩트를 누르면 별도 창으로 열기', type: 'checkbox', checked: !!store.artWin, click: () => { store.artWin = !store.artWin; save(); } },
     { label: '숨긴 묶음 모두 보이기', enabled: Object.keys(store.hidden || {}).length > 0, click: () => { store.hidden = {}; save(); tick(); } },
     { type: 'separator' },
     { label: store.openWay && store.openWay !== 'none' ? '세션 바로가기의 다른 방법 시험' : '세션 바로가기 방법 시험', enabled: sessions.some((x) => live.get(x.id)?.entrypoint === 'claude-desktop'), click: () => { const t = sessions.find((x) => live.get(x.id)?.entrypoint === 'claude-desktop'); if (!t) return; const at = linkWays(live.get(t.id)).findIndex((w) => w.key === store.openWay); probeWays(t.id, at >= 0 && at + 1 < linkWays(live.get(t.id)).length ? at + 1 : 0); } },
