@@ -9,17 +9,17 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #1b1d21; --bg2: #282b31; --zone: #22252a; --rule: #32363d; --isl: #0e0f12;
-  --ink: #eceef1; --ink2: #a3a8b3;
-  --yel: #f5b83d; --blu: #257de0; --gry: #8b919c; --red: #e5674f; --org: #d97757; --prog: #8fa3bf;
+  --bg: #fafafa; --bg2: #efefef; --sel: #e1e1e1; --tile: #ebebe9; --rule: #e4e4e2; --isl: #ffffff;
+  --ink: #191814; --ink2: #63625c;
+  --yel: #f5b83d; --blu: #257de0; --gry: #8b919c; --red: #c6402a; --org: #c6613f; --prog: #8b919c;
 }
 /* 색 구성표는 창 전체가 아니라 패널에만 겁니다. 뿌리에 걸면 창의 투명한 바탕이 검게 칠해집니다. */
-.panel, .pill, .gate { color-scheme: dark; }
+.panel, .pill, .gate { color-scheme: light; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
   font-family: 'IBM Plex Sans KR', 'Malgun Gothic', system-ui, sans-serif;
-  color: var(--ink); background: #101215; overflow: hidden;
+  color: var(--ink); background: #f4f4f2; overflow: hidden;
   -webkit-font-smoothing: antialiased; user-select: none;
 }
 body.app { background: transparent; }
@@ -36,13 +36,13 @@ body.demo #app { height: auto; }
 /* 접힌 알약 */
 .pill {
   display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 10px 0 4px;
-  border-radius: 22px; background: rgba(27, 29, 33, .62); border: 1px solid rgba(120, 126, 138, .35); transition: background .15s ease-out;
+  border-radius: 22px; background: rgba(250, 250, 250, .74); border: 1px solid rgba(25, 24, 20, .16); transition: background .15s ease-out;
   font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
   app-region: drag; cursor: grab; /* 알약의 캐릭터 밖 부분을 끌면 창이 움직입니다 */
 }
-.pill:hover, .pill:has(.pgo:hover), .pill:has(.pgo:focus-visible) { background: rgba(27, 29, 33, .96); }
+.pill:hover, .pill:has(.pgo:hover), .pill:has(.pgo:focus-visible) { background: rgba(250, 250, 250, .97); }
 .pgo { width: 44px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; app-region: no-drag; }
-.pgo:hover { background: rgba(255, 255, 255, .08); }
+.pgo:hover { background: rgba(25, 24, 20, .07); }
 .pill .grip { opacity: .7; }
 .count { display: flex; align-items: center; gap: 7px; }
 .cdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
@@ -58,15 +58,16 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .clawd:hover { background: var(--bg2); }
 .tab { height: 44px; app-region: no-drag; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tab > span { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 10px; }
-.tab:hover > span, .tab[aria-pressed="true"] > span { background: var(--bg2); }
+.tab:hover > span { background: var(--bg2); }
+.tab[aria-pressed="true"] > span { background: var(--sel); }
 .fill { flex: 1; align-self: stretch; app-region: drag; }
 .more { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--ink2); app-region: no-drag; }
 .more:hover, .more:focus-visible { background: var(--bg2); color: var(--ink); }
 
 .zone { flex: none; margin: 0 8px; border-radius: 16px; background: var(--isl); overflow: hidden; transition: box-shadow .14s ease-out; }
-.zone.has, .zone.open { margin-bottom: 8px; }
+.zone.has, .zone.open { margin-bottom: 8px; border: 1px solid var(--rule); }
 .zone.over { box-shadow: 0 0 0 2px var(--blu); }
-.list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+.list { flex: 1 1 auto; min-height: 56px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--sel) transparent; }
 .empty { padding: 20px 16px 24px; font-size: 13px; line-height: 20px; color: var(--ink2); }
 
 .row { position: relative; height: 56px; overflow: hidden; touch-action: pan-y; }
@@ -77,7 +78,7 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 @keyframes pop { from { transform: scale(.4); } 60% { transform: scale(1.35); } to { transform: scale(1); } }
 .rowin { position: relative; display: flex; height: 56px; background: var(--bg); }
 .zone .rowin { background: var(--isl); }
-.zone .av { background: #1f2227; }
+.zone .av { background: #f1f1ef; }
 .row:hover .rowin, .row.drag .rowin, .float .rowin { background: var(--bg2); }
 .row.settle .rowin { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
 .row.settle .strip { transition: width .18s cubic-bezier(.2, .8, .2, 1); }
@@ -86,10 +87,10 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .time { font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; }
 .grip { display: flex; color: var(--ink2); height: 16px; opacity: 0; }
 .row:hover .grip, .side:focus-visible .grip, .row.drag .grip, .float .grip { opacity: 1; }
-.av { position: relative; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--bg2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; line-height: 16px; font-weight: 600; }
+.av { position: relative; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--tile); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; line-height: 16px; font-weight: 600; }
 .av.two { font-size: 12px; line-height: 14px; }
 .av .ln { display: block; white-space: nowrap; }
-.row:hover .av, .float .av { background: var(--rule); }
+.row:hover .av, .float .av { background: var(--sel); }
 .dot { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); }
 .zone .dot { border-color: var(--isl); }
 .row:hover .dot, .float .dot { border-color: var(--bg2); }
@@ -105,7 +106,7 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .rz-bl { left: 0; bottom: 0; width: 14px; height: 14px; cursor: nesw-resize; }
 .rz:hover, .rz.on { background: rgba(37, 125, 224, .5); }
 .edit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; }
-.edit input { flex: 1; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--gry); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; user-select: text; }
+.edit input { flex: 1; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--gry); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; user-select: text; }
 .edit input:focus { outline: 2px solid var(--blu); outline-offset: -1px; }
 .t2 { font-size: 13px; line-height: 18px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row.hot .t2 { color: var(--ink); }
@@ -127,51 +128,62 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .fold span { flex: 1; }
 .fold.drop { position: sticky; bottom: 0; z-index: 3; background: var(--bg2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--gry); border-radius: 12px; }
 .fold.drop i { visibility: hidden; }
-.fold.drop.over { background: #1f3350; box-shadow: inset 0 0 0 2px var(--blu); }
+.fold.drop.over { background: #dce9fa; box-shadow: inset 0 0 0 2px var(--blu); }
 .float.bye { opacity: .4; }
-.azone { margin: 0 8px; border-radius: 14px; background: var(--isl); overflow: hidden; transition: box-shadow .14s ease-out; }
-.azone.has, .azone.open { margin-bottom: 4px; }
+.azone { position: sticky; top: 0; z-index: 2; margin: 0 8px; border-radius: 14px; background: var(--isl); overflow: hidden; transition: box-shadow .14s ease-out; }
+.azone.has, .azone.open { margin-bottom: 4px; border: 1px solid var(--rule); }
 .azone.over { box-shadow: 0 0 0 2px var(--blu); }
 .azone .art { padding-left: 15px; }
-.azone .art:hover { background: #17191d; }
+.azone .art:hover { background: var(--bg2); }
 .azone.over .slot div { border-color: var(--blu); background: rgba(37, 125, 224, .14); }
 .slot.sm.open { height: 44px; padding: 5px; }
 .art.ghost { opacity: .3; }
-.plan { flex: none; display: flex; flex-direction: column; max-height: 50%; border-top: 1px solid var(--rule); }
+.plan, .arts { position: relative; flex: 0 1 auto; min-height: 44px; display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.plan.set, .arts.set { flex-shrink: 0; }
+.plan:not(.set) .pbody { max-height: 260px; }
+.arts:not(.set) .abody { max-height: 240px; }
+.split { position: absolute; left: 0; right: 0; top: -5px; height: 9px; z-index: 4; cursor: ns-resize; app-region: no-drag; touch-action: none; }
+.split::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; height: 2px; }
+.split:hover::after, .split.on::after { background: var(--blu); }
 .phead { display: flex; align-items: center; gap: 8px; flex: none; width: 100%; height: 44px; padding: 0 14px; font-size: 13px; font-weight: 700; color: var(--ink2); }
 .phead:hover { color: var(--ink); }
 .phead .pdate { font-weight: 400; }
 .phead .pc { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 .phead svg { transition: transform .2s ease-out; }
 .phead[aria-expanded="true"] svg { transform: rotate(180deg); }
-.pbody { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; padding-bottom: 8px; }
-.pitem { display: flex; align-items: flex-start; min-height: 40px; padding: 0 6px 0 5px; }
+.pbody, .abody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--sel) transparent; padding-bottom: 8px; }
+.pitem { display: flex; align-items: flex-start; min-height: 40px; padding: 0 6px 0 5px; cursor: grab; }
+.pitem.ghost { opacity: .3; }
+.pitem .grip { flex: none; width: 20px; height: 40px; align-items: center; justify-content: center; }
+.pitem:hover .grip { opacity: 1; }
 .pitem:hover { background: var(--bg2); }
 .pchk { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
 .pchk i { width: 18px; height: 18px; border: 1.5px solid var(--gry); border-radius: 5px; display: flex; align-items: center; justify-content: center; color: transparent; }
 .pitem.done .pchk i { background: var(--blu); border-color: var(--blu); color: #fff; }
-.ptext { flex: 1; min-width: 0; padding: 10px 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; user-select: text; }
+.ptext { flex: 1; min-width: 0; padding: 10px 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .ptext .gl { color: var(--ink2); margin-right: 7px; }
 .pitem.done .ptext { color: var(--ink2); text-decoration: line-through; }
 .pdel { flex: none; width: 32px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--ink2); opacity: 0; }
 .pitem:hover .pdel, .pdel:focus-visible { opacity: 1; }
 .pdel:hover { color: var(--ink); }
 .padd { padding: 4px 14px 0; }
-.padd input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg2); color: var(--ink); font: inherit; font-size: 14px; user-select: text; }
+.padd.new { position: sticky; bottom: 0; z-index: 1; padding-bottom: 8px; background: var(--bg); }
+.pbody { padding-bottom: 0; }
+.padd input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; user-select: text; }
 .padd input::placeholder { color: var(--ink2); }
 .padd input:focus { outline: 2px solid var(--blu); outline-offset: -1px; }
 .row.cas { animation: drop .3s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes drop { from { opacity: 0; transform: translateY(-16px); } }
-.toast { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; padding: 10px 12px; border-radius: 10px; background: #33373f; font-size: 13px; line-height: 19px; box-shadow: 0 8px 20px rgba(8, 10, 14, .5); user-select: text; display: flex; align-items: center; gap: 12px; }
+.toast { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; padding: 10px 12px; border-radius: 10px; background: #2b2a27; color: #f5f5f3; font-size: 13px; line-height: 19px; box-shadow: 0 8px 20px rgba(0, 0, 0, .22); user-select: text; display: flex; align-items: center; gap: 12px; }
 .toast span { flex: 1; min-width: 0; }
 .toast button { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--blu); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .toast button:hover { filter: brightness(1.12); }
-.toast button.sub { background: #4a4f59; }
-.float { position: fixed; z-index: 10; border-radius: 12px; overflow: hidden; pointer-events: none; transform-origin: 0 0; box-shadow: 0 10px 24px rgba(8, 10, 14, .5); cursor: grabbing; }
+.toast button.sub { background: #55534d; }
+.float { position: fixed; z-index: 10; border-radius: 12px; overflow: hidden; pointer-events: none; transform-origin: 0 0; box-shadow: 0 10px 24px rgba(0, 0, 0, .18); cursor: grabbing; }
 .float .strip { display: none; }
 
-.arts { flex: none; border-top: 1px solid var(--rule); padding: 6px 0 8px; }
-.arts h2 { margin: 0; padding: 8px 14px 4px; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ink2); }
+
+.arts h2 { flex: none; margin: 0; padding: 12px 14px 6px; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ink2); }
 .art { display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px 0 23px; color: var(--ink); text-decoration: none; font-size: 13px; }
 .art:hover { background: var(--bg2); }
 .art .ic { position: relative; display: flex; color: var(--ink2); }
@@ -185,10 +197,10 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .gate h1 { margin: 0; font-size: 18px; line-height: 26px; }
 .gate p { margin: 0; font-size: 14px; line-height: 22px; color: var(--ink2); user-select: text; }
 .go { align-self: flex-start; height: 44px; padding: 0 18px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 600; }
-.go:hover { background: #fff; }
+.go:hover { background: #000; }
 .demo-wrap { min-height: 100vh; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 40px; padding: 48px 24px; overflow: auto; height: 100vh; }
 .demo-wrap .gate { height: auto; width: 340px; padding: 0; background: transparent; justify-content: flex-start; }
-.demo-wrap .panel { height: auto; max-height: 820px; }
+.demo-wrap .panel { height: auto; max-height: 900px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -353,7 +365,7 @@ function parseTranscript(text) {
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
 const KEY = 'session-board.v1';
 const STATE_FILE = '~/.claude-board/state.json';
-const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, keepIds: {}, keepTitles: [], artWin: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, cache: {}, away: {}, artPins: [], artGone: {}, planOpen: true, baseline: Date.now() });
+const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, keepIds: {}, keepTitles: [], artWin: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, cache: {}, away: {}, artPins: [], artGone: {}, planOpen: true, planH: null, artsH: null, planCopy: null, baseline: Date.now() });
 const store = fresh();
 let desktop = null, fs = null, saveTimer = 0, demoMode = false;
 function loadLocal() { try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 저장소가 없어도 동작합니다 */ } }
@@ -524,45 +536,54 @@ function kindOf(vm) {
   return 'done';
 }
 const isBlue = (k) => k === 'flag' || k === 'new';
-const OLD = 5 * 60 * MIN; // 이보다 오래 조용했던 세션은 접어 둡니다
+const OLD = 8 * 60 * MIN; // 이보다 오래 조용했던 세션과 아티팩트는 접어 둡니다
 // 사용자가 고친 이름이 있으면 그것을 먼저 씁니다. 묶음 이름은 같은 폴더의 세션이 함께 씁니다.
 const nameOf = (vm) => store.names?.[vm.id] || vm.title;
 const labelOf = (vm) => store.labels?.[vm.groupKey] || vm.folder || '';
 const fullName = (vm) => { const l = labelOf(vm), n = nameOf(vm); return l && l !== n ? `${l} ${n}` : n; };
-function artifacts() {
+function artifacts(now = Date.now()) {
   const map = new Map();
   for (const vm of sessions) for (const a of vm.arts || []) { const p = map.get(a.url); if (!p || a.ts > p.ts) map.set(a.url, { ...a, title: a.title || p?.title || null }); else if (!p.title && a.title) p.title = a.title; }
   const mk = (a, pinned) => ({ ...a, pinned, hot: a.ts > (store.artSeen[a.url] ?? store.baseline) });
   // 고정한 아티팩트는 그 세션이 목록에서 빠진 뒤에도 남도록 제목과 시각을 함께 기억합니다.
-  const pins = (store.artPins || []).map((p) => { const now = map.get(p.url); if (now) { p.title = now.title || p.title || null; p.ts = Math.max(now.ts || 0, p.ts || 0); } return mk({ url: p.url, title: p.title, ts: p.ts }, true); });
+  const pins = (store.artPins || []).map((p) => { const cur = map.get(p.url); if (cur) { p.title = cur.title || p.title || null; p.ts = Math.max(cur.ts || 0, p.ts || 0); } return mk({ url: p.url, title: p.title, ts: p.ts }, true); });
   const pinned = new Set(pins.map((p) => p.url)), gone = store.artGone || {};
-  const rest = [...map.values()].filter((a) => !pinned.has(a.url) && !(gone[a.url] >= a.ts)).sort((a, b) => b.ts - a.ts).slice(0, 5).map((a) => mk(a, false));
-  return [...pins, ...rest];
+  const all = [...map.values()].filter((a) => !pinned.has(a.url)).sort((a, b) => b.ts - a.ts).map((a) => mk(a, false));
+  // 치운 것은 다시 고쳐질 때까지, 읽은 것은 8시간 넘게 조용하면 이전 아티팩트로 내려갑니다. 고쳐지면 맨 위로 돌아옵니다.
+  const away = (a) => gone[a.url] >= a.ts, isOld = (a) => away(a) || (!a.hot && now - a.ts > OLD);
+  return { pins, rest: all.filter((a) => !isOld(a)), old: all.filter(isOld).slice(0, 40).map((a) => ({ ...a, old: true, away: away(a) })) };
 }
 function setArt(a, what) {
   store.artPins = (store.artPins || []).filter((p) => p.url !== a.url);
   if (what === 'pin') { store.artPins.unshift({ url: a.url, title: a.title || null, ts: a.ts || 0 }); if (store.artGone) delete store.artGone[a.url]; }
   if (what === 'gone') { (store.artGone ||= {})[a.url] = Date.now(); store.artSeen[a.url] = Date.now(); }
+  if (what === 'back' && store.artGone) delete store.artGone[a.url];
   save();
 }
-// 아티팩트 줄을 위로 끌어 섬에 놓으면 고정, 아래로 한 줄 넘게 끌면 치웁니다. 고정한 것은 섬 아래로 당기면 풀립니다.
+// 아티팩트 줄을 위로 끌어 섬에 놓으면 고정, 아래의 '이전 아티팩트' 줄에 놓으면 치웁니다. 고정한 것은 섬 아래로 당기면 풀립니다.
 function startArtDrag(e, el, a) {
   if (e.button !== 0 || dragging) return;
-  const y0 = e.clientY, r0 = el.getBoundingClientRect(), azone = document.getElementById('azone');
-  let moving = false, float = null, slot = null, target = null;
+  const y0 = e.clientY, r0 = el.getBoundingClientRect(), azone = document.getElementById('azone'), abody = document.getElementById('abody');
+  let moving = false, float = null, slot = null, target = null, fold = null;
   const move = (ev) => {
     const dy = ev.clientY - y0;
     if (!moving) {
       if (Math.abs(dy) < 6) return;
-      moving = true; dragging = true; try { el.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+      moving = true; dragging = true; try { abody.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
       float = h('div', { class: 'float' }, el.cloneNode(true)); float.style.cssText = `left:${r0.left + 6}px;top:${r0.top}px;width:${r0.width - 12}px;background:var(--bg2)`;
       document.body.append(float); el.classList.add('ghost');
+      if (!a.old) { // 이미 이전 아티팩트에 있는 줄은 치울 곳이 필요 없습니다
+        fold = abody.querySelector('.fold') || abody.appendChild(h('div', { class: 'fold' }, h('span', {}, '')));
+        fold.classList.add('drop'); fold.querySelector('span').textContent = '여기에 놓으면 이전 아티팩트로 치웁니다';
+      }
       if (!a.pinned) { slot = h('div', { class: 'slot sm' }, h('div')); azone.prepend(slot); azone.classList.add('open'); requestAnimationFrame(() => slot.classList.add('open')); }
     }
     float.style.top = r0.top + dy + 'px';
-    const mid = r0.top + dy + 22, zr = azone.getBoundingClientRect();
-    if (a.pinned) target = mid > zr.bottom + 10 ? 'unpin' : null;
-    else { const over = mid > zr.top - 14 && mid < zr.bottom + 2; target = over ? 'pin' : dy > 44 ? 'gone' : null; azone.classList.toggle('over', over); }
+    const mid = r0.top + dy + 22, zr = azone.getBoundingClientRect(), fr = fold?.getBoundingClientRect();
+    // 고정한 줄은 섬 바로 아래에 놓으면 풀리고, 접힌 줄 한가운데까지 내려야 치워집니다.
+    const onFold = !!fr && mid > fr.top + (a.pinned ? 14 : -8), over = !a.pinned && mid > zr.top - 14 && mid < zr.bottom + 2;
+    target = over ? 'pin' : onFold ? 'gone' : a.pinned && mid > zr.bottom - 6 ? 'unpin' : null;
+    azone.classList.toggle('over', over); fold?.classList.toggle('over', onFold && !over);
     float.classList.toggle('bye', target === 'gone');
   };
   const finish = (cancelled) => {
@@ -570,7 +591,7 @@ function startArtDrag(e, el, a) {
     if (!moving) return;
     lastClickBlock = Date.now();
     if (!cancelled && target) setArt(a, target);
-    if (!cancelled && target === 'gone' && !calm()) { const anim = float.animate([{ transform: 'none', opacity: .4 }, { transform: 'translateY(28px) scale(.94)', opacity: 0 }], { duration: 180, easing: 'ease-in' }); const f = float; anim.onfinish = anim.oncancel = () => f.remove(); }
+    if (!cancelled && target === 'gone' && !calm()) { const fr = fold.getBoundingClientRect(), from = float.getBoundingClientRect(), anim = float.animate([{ transform: 'none', opacity: .4 }, { transform: `translateY(${fr.top - from.top}px) scale(.94)`, opacity: 0 }], { duration: 190, easing: 'ease-in' }); const f = float; anim.onfinish = anim.oncancel = () => f.remove(); }
     else float.remove();
     dragging = false; renderQueued = false; render();
   };
@@ -579,7 +600,7 @@ function startArtDrag(e, el, a) {
 }
 // ───────── 그리기 ─────────
 const root = document.getElementById('app');
-let filter = 'all', dragging = false, renderQueued = false, lastClickBlock = 0, editing = null, showOld = false, cascade = false, toastText = '', toastTimer = 0, resizing = false;
+let filter = 'all', dragging = false, renderQueued = false, lastClickBlock = 0, editing = null, showOld = false, showOldArts = false, cascade = false, toastText = '', toastTimer = 0, resizing = false;
 const dotEl = (kind) => kind === 'done' ? null : h('span', { class: 'dot' + (kind === 'work' ? ' work' : ''), role: 'img', 'aria-label': LABELS[kind], style: `background:${COLORS[kind]}` });
 function countChip(n, color, label) { return h('span', { class: 'count', role: 'img', 'aria-label': `${label} ${n}개` }, h('span', { class: 'cdot', style: `background:${color}` }), n); }
 function secondLine(vm, kind, now) {
@@ -623,7 +644,7 @@ function view() {
   // 사용자가 치운 세션은 새 활동이 생길 때까지 이전 세션 묶음에 둡니다.
   const away = (s) => { const t = store.away?.[s.id]; if (!t) return false; if (s.activity > t) { delete store.away[s.id]; return false; } return true; };
   const quiet = (s) => filter === 'all' && (away(s) || (kinds.get(s.id) === 'done' && now - s.activity > OLD));
-  return { now, pins: pins.filter(keep), rest: rest.filter((s) => !quiet(s)), old: rest.filter(quiet), blue: count(isBlue), yellow: count((k) => k === 'need'), gray: count((k) => k === 'work'), arts: artifacts() };
+  return { now, pins: pins.filter(keep), rest: rest.filter((s) => !quiet(s)), old: rest.filter(quiet), blue: count(isBlue), yellow: count((k) => k === 'need'), gray: count((k) => k === 'work'), arts: artifacts(now) };
 }
 function Pill(v) {
   return h('div', { class: 'pill' }, h('button', { class: 'pgo', type: 'button', 'aria-label': '상황판 펼치기', onclick: toggle, html: CLAWD }),
@@ -633,53 +654,176 @@ function Pill(v) {
 // ───────── 오늘 계획 ─────────
 // ~/.claude-board/today-plan.json 을 읽어 보여 줍니다. 다른 도구가 이 파일을 쓰면 여기에 나타나고, 여기서 고친 것도 같은 파일에 적습니다.
 // 모양: { "date": "2026-12-30", "items": [ { "id": "1", "group": "회사 · 품목", "text": "할 일", "done": false } ] }
-const PLAN_FILE = '~/.claude-board/today-plan.json';
-let plan = { date: null, items: [] }, planKey = '', planFocus = false;
+const PLAN_FILE = '~/.claude-board/today-plan.json', PLAN_BAK = '~/.claude-board/today-plan.bak.json';
+let plan = { date: null, items: [] }, planKey = '', planFocus = false, planReady = false, planFails = 0, planBakAt = 0, planEdit = null, planQueue = Promise.resolve();
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 function normPlan(j) {
   const list = Array.isArray(j) ? j : Array.isArray(j?.items) ? j.items : [];
   const str = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, n);
-  const items = list.map((it, i) => (it && typeof it === 'object' ? it : { text: it })).map((it, i) => ({ id: str(it.id, 40) || 'p' + i, group: str(it.group ?? it.company, 60), text: str(it.text ?? it.title, 240), done: it.done === true })).filter((it) => it.text);
-  return { date: /^\d{4}-\d{2}-\d{2}$/.test(j?.date || '') ? j.date : null, items: items.slice(0, 40) };
+  const seen = new Set();
+  const items = list.map((it) => (it && typeof it === 'object' ? it : { text: it })).map((it, i) => { let id = str(it.id, 40) || 'p' + i; if (seen.has(id)) id += '-' + i; seen.add(id); return { id, group: str(it.group ?? it.company, 60), text: str(it.text ?? it.title, 240), done: it.done === true }; }).filter((it) => it.text);
+  return { date: /^\d{4}-\d{2}-\d{2}$/.test(j?.date || '') ? j.date : null, items: items.slice(0, 60) };
 }
+// 계획이 실수로 사라지지 않게 하는 규칙: 파일을 실제로 읽기 전에는 덮어쓰지 않고, 잠깐 못 읽었을 때는 지금 내용을 그대로 둡니다.
+// 다른 도구가 계획을 바꿔 쓰면 바뀌기 전 내용을 백업 파일에 남기고, 파일이 사라지면 마지막으로 저장한 내용으로 되살립니다.
 async function readPlan() {
   if (demoMode || !fs) return;
-  let st; try { st = await fs.stat(PLAN_FILE); } catch { if (planKey) { planKey = ''; plan = { date: null, items: [] }; } return; }
-  const key = st.mtimeMs + ':' + st.size; if (key === planKey) return;
-  try { plan = normPlan(JSON.parse(await fs.readFile(PLAN_FILE, 'utf8'))); planKey = key; } catch { /* 쓰는 도중이면 다음에 다시 읽습니다 */ }
+  let st;
+  try { st = await fs.stat(PLAN_FILE); } catch {
+    let gone = false; try { gone = (await fs.exists(PLAN_FILE)) === false; } catch { /* 알 수 없으면 그대로 둡니다 */ }
+    if (!gone || (planReady && !planKey)) return;
+    const keep = store.planCopy?.items?.length ? normPlan(store.planCopy) : null;
+    plan = keep || { date: null, items: [] }; planKey = ''; planReady = true;
+    if (keep) await writePlan();
+    return;
+  }
+  const key = st.mtimeMs + ':' + st.size; if (key === planKey) { planReady = true; return; }
+  try {
+    const next = normPlan(JSON.parse(await fs.readFile(PLAN_FILE, 'utf8')));
+    if (planReady && plan.items.length && JSON.stringify(next.items) !== JSON.stringify(plan.items)) await fs.writeFile(PLAN_BAK, JSON.stringify(plan, null, 2), 'utf8').catch(() => {});
+    plan = next; planKey = key; planReady = true; planFails = 0; store.planCopy = plan;
+  } catch { // 쓰는 도중이면 다음에 다시 읽습니다. 계속 못 읽으면 망가진 파일로 보고 따로 보관한 뒤 마지막 저장본을 씁니다.
+    if (++planFails >= 4 && !planReady) { await fs.copyFile(PLAN_FILE, '~/.claude-board/today-plan.broken.json').catch(() => {}); plan = store.planCopy?.items?.length ? normPlan(store.planCopy) : { date: null, items: [] }; planReady = true; toast('오늘 계획 파일을 읽지 못해 마지막으로 저장한 내용을 보여 줍니다.'); }
+  }
 }
 async function writePlan() {
   if (demoMode || !fs) return;
-  try { await fs.mkdir('~/.claude-board', { recursive: true }); await fs.writeFile(PLAN_FILE, JSON.stringify(plan, null, 2), 'utf8'); const st = await fs.stat(PLAN_FILE); planKey = st.mtimeMs + ':' + st.size; }
-  catch (err) { toast('오늘 계획을 저장하지 못했습니다. ' + String(err?.message || err).slice(0, 80)); }
+  try {
+    await fs.mkdir('~/.claude-board', { recursive: true });
+    if (planKey && Date.now() - planBakAt > 5 * MIN) { planBakAt = Date.now(); await fs.copyFile(PLAN_FILE, PLAN_BAK).catch(() => {}); } // 고치기 전 내용을 하나 남겨 둡니다
+    await fs.writeFile(PLAN_FILE, JSON.stringify(plan, null, 2), 'utf8'); const st = await fs.stat(PLAN_FILE); planKey = st.mtimeMs + ':' + st.size;
+    store.planCopy = plan; save();
+  } catch (err) { toast('오늘 계획을 저장하지 못했습니다. ' + String(err?.message || err).slice(0, 80)); }
 }
+async function restorePlan() {
+  try {
+    const old = normPlan(JSON.parse(await fs.readFile(PLAN_BAK, 'utf8')));
+    await fs.copyFile(PLAN_FILE, PLAN_BAK).catch(() => {}); planBakAt = Date.now(); // 지금 내용과 맞바꿔 두어 다시 되돌릴 수 있게 합니다
+    plan = old; planReady = true; await writePlan(); redrawPlan(); toast(`백업해 둔 계획 ${old.items.length}개로 되돌렸습니다.`);
+  } catch { toast('되돌릴 계획 백업이 없습니다.'); }
+}
+function redrawPlan(focus) {
+  const cur = document.querySelector('.padd.new input'), had = cur && document.activeElement === cur, val = cur?.value || '';
+  planFocus = false; renderQueued = false; render();
+  const next = document.querySelector('.padd.new input'); if (next) { next.value = val; if (had || focus) { next.focus(); planFocus = true; } }
+}
+// 계획을 고칠 때는 먼저 파일을 다시 읽고 그 위에 고칩니다. 파일을 아직 읽지 못했으면 고치지 않습니다.
+function changePlan(fn, focus) {
+  if (demoMode) { fn(plan); redrawPlan(focus); return Promise.resolve(); }
+  planQueue = planQueue.then(async () => {
+    await readPlan();
+    if (!planReady) return toast('오늘 계획 파일을 아직 읽지 못해 고치지 않았습니다. 잠시 뒤 다시 해 주십시오.');
+    fn(plan); await writePlan();
+  }).catch((err) => console.warn(err)).then(() => redrawPlan(focus));
+  return planQueue;
+}
+const splitLine = (l) => { const cut = l.indexOf(' | '); return { group: cut > 0 ? l.slice(0, cut).trim().slice(0, 60) : '', text: (cut > 0 ? l.slice(cut + 3) : l).trim().slice(0, 240) }; };
 function addPlan(text) {
   const lines = String(text).split(/\r?\n/).map((l) => l.replace(/^\s*(?:\d+[.)]|[-•·*])\s*/, '').trim()).filter(Boolean).slice(0, 20);
   if (!lines.length) return;
-  if (plan.date !== today()) plan.date = today();
-  for (const l of lines) { const cut = l.indexOf(' | '); plan.items.push({ id: 'p' + Date.now().toString(36) + plan.items.length, group: cut > 0 ? l.slice(0, cut).trim().slice(0, 60) : '', text: (cut > 0 ? l.slice(cut + 3) : l).trim().slice(0, 240), done: false }); }
-  plan.items = plan.items.slice(0, 40); writePlan();
+  return changePlan((p) => {
+    if (!p.date || !p.items.length) p.date = today();
+    lines.forEach((l, i) => { const it = splitLine(l); if (it.text) p.items.push({ id: 'p' + Date.now().toString(36) + i + p.items.length, ...it, done: false }); });
+    p.items = p.items.slice(0, 60);
+  }, true);
+}
+function planMove(id, to) {
+  return changePlan((p) => { const i = p.items.findIndex((x) => x.id === id); if (i < 0) return; const [it] = p.items.splice(i, 1); p.items.splice(to === 'top' ? 0 : Math.max(0, Math.min(p.items.length, i + to)), 0, it); })
+    .then(() => [...document.querySelectorAll('.pitem')].find((x) => x.dataset.pid === id)?.querySelector('.pchk')?.focus());
+}
+function planMenu(e, it) {
+  if (!desktop?.Menu) return; e.preventDefault();
+  desktop.Menu.popup([
+    { label: '맨 위로 올리기', click: () => planMove(it.id, 'top') },
+    { label: '한 칸 위로', click: () => planMove(it.id, -1) },
+    { label: '한 칸 아래로', click: () => planMove(it.id, 1) },
+    { type: 'separator' },
+    { label: '고치기', click: () => { planEdit = it.id; redrawPlan(); } },
+    { label: '지우기', click: () => changePlan((p) => { p.items = p.items.filter((x) => x.id !== it.id); }) }]).catch(() => {});
+}
+// 할 일 줄을 위아래로 끌어 순서를 바꿉니다. 위에 있을수록 먼저 할 일입니다.
+function startPlanDrag(e, el, it) {
+  if (e.button !== 0 || dragging || e.target.closest('.pchk, .pdel, input')) return;
+  const y0 = e.clientY, r0 = el.getBoundingClientRect(), body = el.parentElement, before = [...body.querySelectorAll('.pitem')].map((x) => x.dataset.pid).join('\n');
+  let moving = false, float = null;
+  const move = (ev) => {
+    const dy = ev.clientY - y0;
+    if (!moving) {
+      if (Math.abs(dy) < 6) return;
+      moving = true; dragging = true; try { body.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+      float = h('div', { class: 'float' }, el.cloneNode(true)); float.style.cssText = `left:${r0.left + 6}px;top:${r0.top}px;width:${r0.width - 12}px;background:var(--bg2)`;
+      document.body.append(float); el.classList.add('ghost');
+    }
+    float.style.top = r0.top + dy + 'px';
+    const br = body.getBoundingClientRect(); if (ev.clientY < br.top + 18) body.scrollTop -= 14; else if (ev.clientY > br.bottom - 18) body.scrollTop += 14;
+    const next = [...body.querySelectorAll('.pitem')].filter((x) => x !== el).find((x) => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }) || body.querySelector('.padd.new');
+    if (el.nextElementSibling !== next) body.insertBefore(el, next);
+  };
+  const finish = (cancelled) => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel);
+    if (!moving) return;
+    lastClickBlock = Date.now(); float.remove(); dragging = false;
+    const order = [...body.querySelectorAll('.pitem')].map((x) => x.dataset.pid);
+    if (cancelled || order.join('\n') === before) return redrawPlan();
+    changePlan((p) => { const at = (x) => { const i = order.indexOf(x.id); return i < 0 ? order.length : i; }; p.items = p.items.map((x, i) => [x, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map((x) => x[0]); });
+  };
+  const up = () => finish(false), cancel = () => finish(true);
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
 }
 const CHECK = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg>';
 const CROSS = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
 function Plan() {
-  const open = store.planOpen !== false, done = plan.items.filter((i) => i.done).length;
+  const open = store.planOpen !== false, done = plan.items.filter((i) => i.done).length, wait = !demoMode && !planReady;
   const d = plan.date ? new Date(plan.date + 'T00:00:00') : new Date();
-  const redraw = () => { planFocus = false; renderQueued = false; render(); };
-  const input = h('input', { type: 'text', placeholder: '할 일 적고 Enter', maxlength: 240, 'aria-label': '오늘 계획에 할 일 추가',
+  const input = h('input', { type: 'text', placeholder: wait ? '계획을 불러오는 중입니다' : '할 일 적고 Enter', disabled: wait, maxlength: 240, 'aria-label': '오늘 계획에 할 일 추가',
     onfocus: () => { planFocus = true; }, onblur: () => { planFocus = false; if (renderQueued) render(); },
-    onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing && input.value.trim()) { addPlan(input.value); redraw(); const next = document.querySelector('.padd input'); if (next) { next.focus(); planFocus = true; } } else if (e.key === 'Escape') input.blur(); },
-    onpaste: (e) => { const t = e.clipboardData?.getData('text') || ''; if (/\n/.test(t.trim())) { e.preventDefault(); addPlan(t); redraw(); } } });
-  return h('div', { class: 'plan' },
-    h('button', { class: 'phead', type: 'button', 'aria-expanded': String(open), onclick: () => { store.planOpen = !open; save(); redraw(); } },
+    onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing && input.value.trim()) { const v = input.value; input.value = ''; addPlan(v); } else if (e.key === 'Escape') input.blur(); },
+    onpaste: (e) => { const t = e.clipboardData?.getData('text') || ''; if (/\n/.test(t.trim())) { e.preventDefault(); addPlan(t); } } });
+  const Item = (it) => {
+    if (planEdit === it.id) {
+      const box = h('input', { type: 'text', value: (it.group ? it.group + ' | ' : '') + it.text, maxlength: 300, 'aria-label': '할 일 고치기',
+        onfocus: () => { planFocus = true; },
+        onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) box.blur(); else if (e.key === 'Escape') { box.dataset.cancel = '1'; box.blur(); } },
+        onblur: () => { const v = box.value.trim(), cancel = box.dataset.cancel; planEdit = null; planFocus = false; if (cancel || !v) return redrawPlan(); const next = splitLine(v); changePlan((p) => { const x = p.items.find((y) => y.id === it.id); if (x && next.text) { x.group = next.group; x.text = next.text; } }); } });
+      setTimeout(() => { if (box.isConnected && document.activeElement !== box) { box.focus(); box.select(); } });
+      return h('div', { class: 'pitem', 'data-pid': it.id }, h('div', { class: 'padd', style: 'flex:1;padding:2px 8px 2px 9px' }, box));
+    }
+    const el = h('div', { class: 'pitem' + (it.done ? ' done' : ''), 'data-pid': it.id, title: '끌어서 순서 바꾸기, 두 번 눌러 고치기', onpointerdown: (e) => startPlanDrag(e, el, it), oncontextmenu: (e) => planMenu(e, it) },
+      h('button', { class: 'pchk', type: 'button', role: 'checkbox', 'aria-checked': String(it.done), 'aria-label': it.text,
+        onclick: () => changePlan((p) => { const x = p.items.find((y) => y.id === it.id); if (x) x.done = !x.done; }),
+        onkeydown: (e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); planMove(it.id, e.key === 'ArrowUp' ? -1 : 1); } } }, h('i', { html: CHECK })),
+      h('span', { class: 'ptext', ondblclick: () => { planEdit = it.id; redrawPlan(); } }, it.group ? h('span', { class: 'gl' }, it.group) : null, it.text),
+      h('span', { class: 'grip', html: GRIP }),
+      h('button', { class: 'pdel', type: 'button', 'aria-label': '이 할 일 지우기', title: '지우기', onclick: () => changePlan((p) => { p.items = p.items.filter((x) => x.id !== it.id); }) }, h('i', { html: CROSS, style: 'display:flex' })));
+    return el;
+  };
+  const tall = open && store.planH;
+  return h('div', { class: 'plan' + (tall ? ' set' : ''), style: tall ? `height:${store.planH}px` : null },
+    h('div', { class: 'split', title: '끌어서 구역 크기 조절', onpointerdown: (e) => startSplit(e, 'plan'), ondblclick: () => { store.planH = null; save(); render(); } }),
+    h('button', { class: 'phead', type: 'button', 'aria-expanded': String(open), onclick: () => { store.planOpen = !open; save(); redrawPlan(); } },
       h('span', {}, '오늘 계획'), h('span', { class: 'pdate' }, `${d.getMonth() + 1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]})`),
       plan.items.length ? h('span', { class: 'pc' }, `${done}/${plan.items.length}`) : h('span', { class: 'pc' }), h('i', { html: CHEV, style: 'display:flex' })),
-    open ? h('div', { class: 'pbody' },
-      plan.items.map((it) => h('div', { class: 'pitem' + (it.done ? ' done' : '') },
-        h('button', { class: 'pchk', type: 'button', role: 'checkbox', 'aria-checked': String(it.done), 'aria-label': it.text, onclick: () => { it.done = !it.done; writePlan(); redraw(); } }, h('i', { html: CHECK })),
-        h('span', { class: 'ptext' }, it.group ? h('span', { class: 'gl' }, it.group) : null, it.text),
-        h('button', { class: 'pdel', type: 'button', 'aria-label': '이 할 일 지우기', title: '지우기', onclick: () => { plan.items = plan.items.filter((x) => x !== it); writePlan(); redraw(); } }, h('i', { html: CROSS, style: 'display:flex' })))),
-      h('div', { class: 'padd' }, input)) : null);
+    open ? h('div', { class: 'pbody' }, plan.items.map(Item), h('div', { class: 'padd new' }, input)) : null);
+}
+// 세션·계획·아티팩트 사이의 경계선을 끌어 구역 크기를 바꿉니다. 두 번 누르면 자동 크기로 돌아갑니다.
+function startSplit(e, which) {
+  if (e.button !== 0 || (which === 'plan' && store.planOpen === false)) return; e.preventDefault(); e.stopPropagation();
+  const el = e.currentTarget, panel = el.closest('.panel'), planEl = panel.querySelector('.plan'), artsEl = panel.querySelector('.arts');
+  try { el.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+  resizing = true; el.classList.add('on');
+  const y0 = e.clientY, p0 = planEl.getBoundingClientRect().height, a0 = artsEl?.getBoundingClientRect().height || 0, planOpen = store.planOpen !== false;
+  const room = (panel.querySelector('.list')?.getBoundingClientRect().height || 0) + p0 + a0 - 56; // 세 구역이 나눠 쓰는 높이에서 세션 목록 한 줄은 남깁니다
+  const clamp = (v, lo, hi) => Math.round(Math.max(lo, Math.min(Math.max(lo, hi), v)));
+  const set = (node, px) => { node.style.height = px + 'px'; node.classList.add('set'); };
+  const move = (ev) => {
+    const dy = ev.clientY - y0;
+    if (which === 'plan') { store.planH = clamp(p0 - dy, 88, room - a0); set(planEl, store.planH); if (artsEl) { store.artsH = Math.round(a0); set(artsEl, store.artsH); } return; } // 아티팩트 높이는 그대로 묶어 두고 세션 목록과 주고받습니다
+    // 계획과 아티팩트 사이의 선: 한쪽이 커지면 다른 쪽이 줄어듭니다. 계획을 접어 두었으면 세션 목록과 주고받습니다.
+    store.artsH = planOpen ? clamp(a0 - dy, 74, a0 + p0 - 88) : clamp(a0 - dy, 74, room - p0); set(artsEl, store.artsH);
+    if (planOpen) { store.planH = Math.round(p0 + a0 - store.artsH); set(planEl, store.planH); }
+  };
+  const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); resizing = false; save(); renderQueued = false; render(); };
+  el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 }
 function Panel(v) {
   const tab = (key, label, inner) => h('button', { class: 'tab', type: 'button', 'aria-pressed': String(filter === key), 'aria-label': label, onclick: () => { filter = filter === key && key !== 'all' ? 'all' : key; render(); } }, h('span', {}, inner));
@@ -695,8 +839,14 @@ function Panel(v) {
   const Art = (a) => { const live = desktop?.childProcess && !demoMode; const el = h(live ? 'button' : 'a', { class: 'art' + (a.hot ? ' hot' : ''), draggable: 'false', ...(live ? { type: 'button' } : { href: demoMode ? null : a.url, target: '_blank', rel: 'noopener' }), onclick: (e) => openArtifact(a, e), oncontextmenu: (e) => artMenu(e, a), onpointerdown: (e) => startArtDrag(e, el, a), ondragstart: (e) => e.preventDefault() },
       h('span', { class: 'ic', html: DOC }, a.hot ? h('span', { class: 'dot', role: 'img', 'aria-label': '새로 고쳐짐' }) : null),
       h('span', { class: 'nm' }, a.title || '아티팩트 ' + a.url.slice(-6)), h('span', { class: 'time' }, when(a.ts, v.now))); return el; };
-  const pinA = v.arts.filter((a) => a.pinned);
-  const arts = v.arts.length ? h('div', { class: 'arts' }, h('h2', {}, '아티팩트'), h('div', { class: 'azone' + (pinA.length ? ' has' : ''), id: 'azone' }, pinA.map(Art)), v.arts.filter((a) => !a.pinned).map(Art)) : null;
+  const A = v.arts, anyArt = A.pins.length + A.rest.length + A.old.length;
+  const olderA = A.old.length ? [
+    h('button', { class: 'fold', type: 'button', 'aria-expanded': String(showOldArts), onclick: () => { showOldArts = !showOldArts; render(); } }, h('span', {}, `이전 아티팩트 ${A.old.length}개`), h('i', { html: CHEV, style: 'display:flex' })),
+    showOldArts ? A.old.map(Art) : null] : null;
+  const arts = anyArt ? h('div', { class: 'arts' + (store.artsH ? ' set' : ''), style: store.artsH ? `height:${store.artsH}px` : null },
+    h('div', { class: 'split', title: '끌어서 구역 크기 조절', onpointerdown: (e) => startSplit(e, 'arts'), ondblclick: () => { store.artsH = null; save(); render(); } }),
+    h('h2', {}, '아티팩트'),
+    h('div', { class: 'abody', id: 'abody' }, h('div', { class: 'azone' + (A.pins.length ? ' has' : ''), id: 'azone' }, A.pins.map(Art)), A.rest.map(Art), olderA)) : null;
   return h('div', { class: 'panel' },
     h('div', { class: 'top', oncontextmenu: appMenu },
       h('button', { class: 'clawd', type: 'button', 'aria-label': '상황판 접기', html: CLAWD, onclick: toggle }),
@@ -709,14 +859,25 @@ function Panel(v) {
     zone, list, Plan(), arts, toastText ? h('div', { class: 'toast', role: 'status' }, h('span', {}, toastText), (toastAct || []).map((a, i) => h('button', { type: 'button', class: i ? 'sub' : '', onclick: () => { toastText = ''; toastAct = null; clearTimeout(toastTimer); render(); a.run(); } }, a.label))) : null,
     demoMode ? null : ['b', 'l', 'bl'].map((edge) => h('div', { class: 'rz rz-' + edge, onpointerdown: (e) => startResize(e, edge), ondblclick: () => { store.size = null; save(); applySize(); render(); } })));
 }
+// 사용자가 정해 둔 구역 높이의 합이 창보다 크면, 저장한 값은 두고 화면에서만 비율대로 줄여 보여 줍니다.
+function fitSections() {
+  const panel = document.querySelector('.panel'), fixed = [...document.querySelectorAll('.plan.set, .arts.set')];
+  if (!panel || !fixed.length) return;
+  const over = panel.scrollHeight - panel.clientHeight; if (over <= 0) return;
+  const hs = fixed.map((x) => x.getBoundingClientRect().height), sum = hs.reduce((a, b) => a + b, 0);
+  fixed.forEach((x, i) => { x.style.height = Math.max(74, Math.floor(hs[i] - over * hs[i] / sum)) + 'px'; });
+}
 let mount = root, lastView = null;
 function render() {
   if (dragging || resizing || planFocus || (editing && document.querySelector('.edit input'))) { renderQueued = true; return; }
   const v = lastView = view();
-  const scroll = document.getElementById('list')?.scrollTop || 0;
+  const scroll = document.getElementById('list')?.scrollTop || 0, scrollP = document.querySelector('.pbody')?.scrollTop || 0, scrollA = document.getElementById('abody')?.scrollTop || 0;
   const focusId = document.activeElement?.closest?.('.row')?.dataset.id; const focusSide = document.activeElement?.classList?.contains('side');
   mount.replaceChildren(store.collapsed ? Pill(v) : Panel(v));
   const list = document.getElementById('list'); if (list) list.scrollTop = scroll;
+  const pb = document.querySelector('.pbody'); if (pb && scrollP) pb.scrollTop = scrollP;
+  fitSections();
+  const ab = document.getElementById('abody'); if (ab && scrollA) ab.scrollTop = scrollA;
   if (focusId) [...document.querySelectorAll('.row')].find((r) => r.dataset.id === focusId)?.querySelector(focusSide ? '.side' : '.main')?.focus();
   fitWindow(v); updateTray(v);
 }
@@ -891,7 +1052,7 @@ function artMenu(e, a) {
   e.preventDefault();
   desktop.Menu.popup([
     { label: a.pinned ? '고정 해제' : '맨 위에 고정', click: () => { setArt(a, a.pinned ? 'unpin' : 'pin'); render(); } },
-    { label: '목록에서 치우기', click: () => { setArt(a, 'gone'); render(); } },
+    a.old ? { label: '목록으로 되돌리기', enabled: !!a.away, click: () => { setArt(a, 'back'); render(); } } : { label: '이전 아티팩트로 치우기', click: () => { setArt(a, 'gone'); render(); } },
     { type: 'separator' },
     { label: store.artWin ? 'Claude 앱에서 열기' : '별도 창으로 열기', click: () => { if (store.artWin) { const keep = store.artWin; store.artWin = false; openArtifact(a, { preventDefault() {} }); store.artWin = keep; } else openWindow(a.url, ART_LINK); } },
     { label: '브라우저에서 열기', href: a.url }]).catch(() => {});
@@ -1072,7 +1233,9 @@ const winInfo = {}; // 진단 파일에 적을 창 관련 기록
 function wantSize(v) {
   if (store.collapsed) { const p = document.querySelector('.pill'); return { width: Math.ceil(p?.getBoundingClientRect().width || 150) + 2, height: 46 }; }
   const rows = v.rest.length + (showOld ? v.old.length : 0);
-  const natural = 52 + v.pins.length * 56 + (v.pins.length ? 8 : 0) + rows * 56 + (v.old.length ? 44 : 0) + (rows || v.pins.length || v.old.length ? 0 : 84) + (v.arts.length ? 15 + 30 + v.arts.length * 44 + (v.arts.some((a) => a.pinned) ? 4 : 0) : 0) + 45 + (document.querySelector('.pbody')?.scrollHeight || 0) + 2;
+  const pb = document.querySelector('.pbody'), ab = document.getElementById('abody'), ah = document.querySelector('.arts h2');
+  const planH = !pb ? 45 : store.planH || 45 + Math.min(pb.scrollHeight, 260), artsH = !ab ? 0 : store.artsH || 1 + (ah?.offsetHeight || 36) + Math.min(ab.scrollHeight, 240);
+  const natural = 52 + v.pins.length * 56 + (v.pins.length ? 10 : 0) + rows * 56 + (v.old.length ? 44 : 0) + (rows || v.pins.length || v.old.length ? 0 : 84) + planH + artsH + 2;
   const top = (window.screen?.availHeight || 800) - 24;
   return { width: store.size?.w || 360, height: Math.max(140, Math.min(store.size?.h || natural, top)) };
 }
@@ -1153,7 +1316,7 @@ function toggle() { store.collapsed = !store.collapsed; save(); render(); }
 function iconPng(size, dotColor) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
   const tray = size <= 64;
-  if (!tray) { g.fillStyle = '#1b1d21'; g.beginPath(); g.roundRect(0, 0, size, size, size * 0.22); g.fill(); }
+  if (!tray) { g.fillStyle = '#faf9f5'; g.beginPath(); g.roundRect(0, 0, size, size, size * 0.22); g.fill(); }
   const u = Math.floor(size / (tray ? 18 : 22)), ox = Math.round((size - 18 * u) / 2), oy = Math.round((size - 10 * u) / 2);
   g.fillStyle = '#d97757'; for (const [x, y, w, hh] of CLAWD_RECTS) g.fillRect(ox + x * u, oy + y * u, w * u, hh * u);
   if (dotColor) { g.fillStyle = dotColor; g.beginPath(); g.arc(size - size * 0.2, size * 0.2, size * 0.18, 0, Math.PI * 2); g.fill(); }
@@ -1173,7 +1336,7 @@ function notifyChanges() {
     if (k === 'need' && was !== 'flag') say(`${fullName(vm)}: 답이 필요합니다. ${vm.preview || ''}`);
     else if (k === 'new' && (was === 'work' || was === 'need')) say(`${fullName(vm)}: 답변이 도착했습니다. ${vm.preview || ''}`);
   }
-  for (const a of artifacts()) { const was = prevArt.get(a.url); prevArt.set(a.url, a.ts); if (was && a.ts > was) say(`아티팩트가 고쳐졌습니다: ${a.title || a.url}`); }
+  const A = artifacts(); for (const a of [...A.pins, ...A.rest, ...A.old]) { const was = prevArt.get(a.url); prevArt.set(a.url, a.ts); if (was && a.ts > was) say(`아티팩트가 고쳐졌습니다: ${a.title || a.url}`); }
   primed = true;
 }
 async function appMenu(e) {
@@ -1182,6 +1345,7 @@ async function appMenu(e) {
     { label: store.showAuto ? '예약 실행 세션 숨기기' : '예약 실행 세션도 보이기', click: () => { store.showAuto = !store.showAuto; save(); scanAt = 0; tick(); } },
     { label: '치운 세션과 아티팩트 다시 보이기', enabled: Object.keys(store.away || {}).length + Object.keys(store.artGone || {}).length > 0, click: () => { store.away = {}; store.artGone = {}; save(); render(); } },
     { label: '아티팩트를 누르면 별도 창으로 열기', type: 'checkbox', checked: !!store.artWin, click: () => { store.artWin = !store.artWin; save(); } },
+    { label: '오늘 계획을 직전 백업으로 되돌리기', click: restorePlan },
     { label: '숨긴 묶음 모두 보이기', enabled: Object.keys(store.hidden || {}).length > 0, click: () => { store.hidden = {}; save(); tick(); } },
     { type: 'separator' },
     { label: store.openWay && store.openWay !== 'none' ? '세션 바로가기의 다른 방법 시험' : '세션 바로가기 방법 시험', enabled: sessions.some((x) => live.get(x.id)?.entrypoint === 'claude-desktop'), click: () => { const t = sessions.find((x) => live.get(x.id)?.entrypoint === 'claude-desktop'); if (!t) return; const at = linkWays(live.get(t.id)).findIndex((w) => w.key === store.openWay); probeWays(t.id, at >= 0 && at + 1 < linkWays(live.get(t.id)).length ? at + 1 : 0); } },
@@ -1306,6 +1470,7 @@ async function startApp() {
   const run = async () => {
     if (overlay) document.body.classList.remove('framed');
     fs = desktop.fs; await loadFile(); applySize(); save();
+    await readPlan().catch(() => {}); // 계획 파일을 가장 먼저 읽어, 읽기 전에 고쳐서 덮어쓰는 일이 없게 합니다
     await tick(); setInterval(tick, 3000);
     setInterval(() => { if (!document.hidden) render(); }, 30000);
   };
@@ -1344,6 +1509,7 @@ const boot = async (d) => {
   if (d?.fs) {
     if (booted === 'app') return; booted = 'app';
     desktop = d; demoMode = false; mount = root; sessions = [];
+    plan = { date: null, items: [] }; planKey = ''; planReady = false; // 예시 화면의 계획이 실제 파일로 넘어가지 않게 비웁니다
     Object.assign(store, fresh()); loadLocal();
     document.body.classList.remove('demo'); root.replaceChildren(); startApp();
   } else if (!booted) {
