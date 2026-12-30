@@ -365,7 +365,7 @@ function parseTranscript(text) {
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
 const KEY = 'session-board.v1';
 const STATE_FILE = '~/.claude-board/state.json';
-const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, keepIds: {}, keepTitles: [], artWin: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, cache: {}, away: {}, artPins: [], artGone: {}, planOpen: true, planH: null, artsH: null, planCopy: null, baseline: Date.now() });
+const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, keepIds: {}, keepTitles: [], artWin: true, collapsed: false, size: null, pos: null, openWay: null, memo: {}, cache: {}, away: {}, artPins: [], artGone: {}, planOpen: true, planH: null, artsH: null, planCopy: null, baseline: Date.now() });
 const store = fresh();
 let desktop = null, fs = null, saveTimer = 0, demoMode = false;
 function loadLocal() { try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 저장소가 없어도 동작합니다 */ } }
@@ -1017,11 +1017,14 @@ function openArtifact(a, e) {
   store.artSeen[a.url] = Date.now(); save(); setTimeout(render, 50);
   if (demoMode || !desktop?.childProcess || !ART_LINK.test(a.url)) return;
   e.preventDefault();
-  if (store.artWin) return void openWindow(a.url, ART_LINK);
-  const link = 'claude://' + a.url.slice(8);
-  const cmd = platform === 'win32' ? `start "" "${link}"` : platform === 'darwin' ? `open "${link}"` : `xdg-open "${link}"`;
-  desktop.childProcess.exec(cmd, { timeout: 10000 }).then((r) => { if (r.code !== 0) throw new Error(r.stderr); })
-    .catch(() => toast('Claude 앱으로 열지 못했습니다. 오른쪽 클릭하면 브라우저로 열 수 있습니다.'));
+  const inApp = () => {
+    const link = 'claude://' + a.url.slice(8);
+    const cmd = platform === 'win32' ? `start "" "${link}"` : platform === 'darwin' ? `open "${link}"` : `xdg-open "${link}"`;
+    desktop.childProcess.exec(cmd, { timeout: 10000 }).then((r) => { if (r.code !== 0) throw new Error(r.stderr); })
+      .catch(() => toast('Claude 앱으로 열지 못했습니다. 오른쪽 클릭하면 브라우저로 열 수 있습니다.'));
+  };
+  // 별도 창을 못 열면(브라우저를 못 찾는 등) Claude 앱에서 엽니다.
+  if (store.artWin) openWindow(a.url, ART_LINK, true).then((ok) => { if (!ok) inApp(); }); else inApp();
 }
 // Claude 앱에는 밖에서 새 창을 여는 방법이 없어서, 브라우저의 앱 창(탭과 주소창이 없는 창)을 씁니다.
 const SESSION_WEB = /^https:\/\/claude\.ai\/code\/[A-Za-z0-9_-]{6,90}$/;
@@ -1038,14 +1041,15 @@ async function findBrowser() {
   }
   return null;
 }
-async function openWindow(url, rule) {
-  if (demoMode || !desktop?.childProcess || !rule.test(url || '')) return;
+async function openWindow(url, rule, quiet) {
+  if (demoMode || !desktop?.childProcess || !rule.test(url || '')) return false;
+  const fail = (text) => { if (!quiet) toast(text); return false; };
   try {
     const exe = await findBrowser();
-    if (!exe) return toast('별도 창으로 열 브라우저(Chrome 또는 Edge)를 찾지 못했습니다.');
+    if (!exe) return fail('별도 창으로 열 브라우저(Chrome 또는 Edge)를 찾지 못했습니다.');
     const r = await desktop.childProcess.exec(`start "" "${exe}" --app="${url}"`, { timeout: 15000 });
-    if (r.code !== 0) toast('별도 창을 열지 못했습니다.');
-  } catch (err) { toast('별도 창을 열지 못했습니다. ' + String(err?.message || err).slice(0, 80)); }
+    return r.code === 0 ? true : fail('별도 창을 열지 못했습니다.');
+  } catch (err) { return fail('별도 창을 열지 못했습니다. ' + String(err?.message || err).slice(0, 80)); }
 }
 function artMenu(e, a) {
   if (!desktop?.Menu || !ART_LINK.test(a.url)) return;
@@ -1469,7 +1473,9 @@ async function startApp() {
   };
   const run = async () => {
     if (overlay) document.body.classList.remove('framed');
-    fs = desktop.fs; await loadFile(); applySize(); save();
+    fs = desktop.fs; await loadFile();
+    if (!store.rev) { store.artWin = true; store.rev = 2; } // 아티팩트를 별도 창으로 여는 것을 기본으로 바꾸면서, 예전에 저장된 값도 한 번 맞춥니다
+    applySize(); save();
     await readPlan().catch(() => {}); // 계획 파일을 가장 먼저 읽어, 읽기 전에 고쳐서 덮어쓰는 일이 없게 합니다
     await tick(); setInterval(tick, 3000);
     setInterval(() => { if (!document.hidden) render(); }, 30000);
