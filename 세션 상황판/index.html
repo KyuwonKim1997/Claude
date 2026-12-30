@@ -125,6 +125,41 @@ body.framed .panel { border: 0; border-radius: 0; width: 100%; }
 .fold svg { transition: transform .2s ease-out; }
 .fold[aria-expanded="true"] svg { transform: rotate(180deg); }
 .fold span { flex: 1; }
+.fold.drop { position: sticky; bottom: 0; z-index: 3; background: var(--bg2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--gry); border-radius: 12px; }
+.fold.drop i { visibility: hidden; }
+.fold.drop.over { background: #1f3350; box-shadow: inset 0 0 0 2px var(--blu); }
+.float.bye { opacity: .4; }
+.azone { margin: 0 8px; border-radius: 14px; background: var(--isl); overflow: hidden; transition: box-shadow .14s ease-out; }
+.azone.has, .azone.open { margin-bottom: 4px; }
+.azone.over { box-shadow: 0 0 0 2px var(--blu); }
+.azone .art { padding-left: 15px; }
+.azone .art:hover { background: #17191d; }
+.azone.over .slot div { border-color: var(--blu); background: rgba(37, 125, 224, .14); }
+.slot.sm.open { height: 44px; padding: 5px; }
+.art.ghost { opacity: .3; }
+.plan { flex: none; display: flex; flex-direction: column; max-height: 50%; border-top: 1px solid var(--rule); }
+.phead { display: flex; align-items: center; gap: 8px; flex: none; width: 100%; height: 44px; padding: 0 14px; font-size: 13px; font-weight: 700; color: var(--ink2); }
+.phead:hover { color: var(--ink); }
+.phead .pdate { font-weight: 400; }
+.phead .pc { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.phead svg { transition: transform .2s ease-out; }
+.phead[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pbody { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; padding-bottom: 8px; }
+.pitem { display: flex; align-items: flex-start; min-height: 40px; padding: 0 6px 0 5px; }
+.pitem:hover { background: var(--bg2); }
+.pchk { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+.pchk i { width: 18px; height: 18px; border: 1.5px solid var(--gry); border-radius: 5px; display: flex; align-items: center; justify-content: center; color: transparent; }
+.pitem.done .pchk i { background: var(--blu); border-color: var(--blu); color: #fff; }
+.ptext { flex: 1; min-width: 0; padding: 10px 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; user-select: text; }
+.ptext .gl { color: var(--ink2); margin-right: 7px; }
+.pitem.done .ptext { color: var(--ink2); text-decoration: line-through; }
+.pdel { flex: none; width: 32px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--ink2); opacity: 0; }
+.pitem:hover .pdel, .pdel:focus-visible { opacity: 1; }
+.pdel:hover { color: var(--ink); }
+.padd { padding: 4px 14px 0; }
+.padd input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg2); color: var(--ink); font: inherit; font-size: 14px; user-select: text; }
+.padd input::placeholder { color: var(--ink2); }
+.padd input:focus { outline: 2px solid var(--blu); outline-offset: -1px; }
 .row.cas { animation: drop .3s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes drop { from { opacity: 0; transform: translateY(-16px); } }
 .toast { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; padding: 10px 12px; border-radius: 10px; background: #33373f; font-size: 13px; line-height: 19px; box-shadow: 0 8px 20px rgba(8, 10, 14, .5); user-select: text; display: flex; align-items: center; gap: 12px; }
@@ -318,7 +353,7 @@ function parseTranscript(text) {
 // ───────── 저장되는 내 설정(고정, 읽음, 표시) ─────────
 const KEY = 'session-board.v1';
 const STATE_FILE = '~/.claude-board/state.json';
-const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, cache: {}, baseline: Date.now() });
+const fresh = () => ({ pins: [], flags: {}, seen: {}, artSeen: {}, names: {}, labels: {}, hidden: {}, showAuto: false, collapsed: false, size: null, pos: null, openWay: null, memo: {}, cache: {}, away: {}, artPins: [], artGone: {}, planOpen: true, baseline: Date.now() });
 const store = fresh();
 let desktop = null, fs = null, saveTimer = 0, demoMode = false;
 function loadLocal() { try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 저장소가 없어도 동작합니다 */ } }
@@ -492,9 +527,51 @@ const fullName = (vm) => { const l = labelOf(vm), n = nameOf(vm); return l && l 
 function artifacts() {
   const map = new Map();
   for (const vm of sessions) for (const a of vm.arts || []) { const p = map.get(a.url); if (!p || a.ts > p.ts) map.set(a.url, { ...a, title: a.title || p?.title || null }); else if (!p.title && a.title) p.title = a.title; }
-  return [...map.values()].sort((a, b) => b.ts - a.ts).slice(0, 5).map((a) => ({ ...a, hot: a.ts > (store.artSeen[a.url] ?? store.baseline) }));
+  const mk = (a, pinned) => ({ ...a, pinned, hot: a.ts > (store.artSeen[a.url] ?? store.baseline) });
+  // 고정한 아티팩트는 그 세션이 목록에서 빠진 뒤에도 남도록 제목과 시각을 함께 기억합니다.
+  const pins = (store.artPins || []).map((p) => { const now = map.get(p.url); if (now) { p.title = now.title || p.title || null; p.ts = Math.max(now.ts || 0, p.ts || 0); } return mk({ url: p.url, title: p.title, ts: p.ts }, true); });
+  const pinned = new Set(pins.map((p) => p.url)), gone = store.artGone || {};
+  const rest = [...map.values()].filter((a) => !pinned.has(a.url) && !(gone[a.url] >= a.ts)).sort((a, b) => b.ts - a.ts).slice(0, 5).map((a) => mk(a, false));
+  return [...pins, ...rest];
 }
-
+function setArt(a, what) {
+  store.artPins = (store.artPins || []).filter((p) => p.url !== a.url);
+  if (what === 'pin') { store.artPins.unshift({ url: a.url, title: a.title || null, ts: a.ts || 0 }); if (store.artGone) delete store.artGone[a.url]; }
+  if (what === 'gone') { (store.artGone ||= {})[a.url] = Date.now(); store.artSeen[a.url] = Date.now(); }
+  save();
+}
+// 아티팩트 줄을 위로 끌어 섬에 놓으면 고정, 아래로 한 줄 넘게 끌면 치웁니다. 고정한 것은 섬 아래로 당기면 풀립니다.
+function startArtDrag(e, el, a) {
+  if (e.button !== 0 || dragging) return;
+  const y0 = e.clientY, r0 = el.getBoundingClientRect(), azone = document.getElementById('azone');
+  let moving = false, float = null, slot = null, target = null;
+  const move = (ev) => {
+    const dy = ev.clientY - y0;
+    if (!moving) {
+      if (Math.abs(dy) < 6) return;
+      moving = true; dragging = true; try { el.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+      float = h('div', { class: 'float' }, el.cloneNode(true)); float.style.cssText = `left:${r0.left + 6}px;top:${r0.top}px;width:${r0.width - 12}px;background:var(--bg2)`;
+      document.body.append(float); el.classList.add('ghost');
+      if (!a.pinned) { slot = h('div', { class: 'slot sm' }, h('div')); azone.prepend(slot); azone.classList.add('open'); requestAnimationFrame(() => slot.classList.add('open')); }
+    }
+    float.style.top = r0.top + dy + 'px';
+    const mid = r0.top + dy + 22, zr = azone.getBoundingClientRect();
+    if (a.pinned) target = mid > zr.bottom + 10 ? 'unpin' : null;
+    else { const over = mid > zr.top - 14 && mid < zr.bottom + 2; target = over ? 'pin' : dy > 44 ? 'gone' : null; azone.classList.toggle('over', over); }
+    float.classList.toggle('bye', target === 'gone');
+  };
+  const finish = (cancelled) => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel);
+    if (!moving) return;
+    lastClickBlock = Date.now();
+    if (!cancelled && target) setArt(a, target);
+    if (!cancelled && target === 'gone' && !calm()) { const anim = float.animate([{ transform: 'none', opacity: .4 }, { transform: 'translateY(28px) scale(.94)', opacity: 0 }], { duration: 180, easing: 'ease-in' }); const f = float; anim.onfinish = anim.oncancel = () => f.remove(); }
+    else float.remove();
+    dragging = false; renderQueued = false; render();
+  };
+  const up = () => finish(false), cancel = () => finish(true);
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
+}
 // ───────── 그리기 ─────────
 const root = document.getElementById('app');
 let filter = 'all', dragging = false, renderQueued = false, lastClickBlock = 0, editing = null, showOld = false, cascade = false, toastText = '', toastTimer = 0, resizing = false;
@@ -538,13 +615,66 @@ function view() {
   const count = (test) => sessions.filter((s) => test(kinds.get(s.id))).length;
   const keep = (s) => filter === 'all' || (filter === 'unread' ? isBlue(kinds.get(s.id)) : filter === 'need' ? kinds.get(s.id) === 'need' : kinds.get(s.id) === 'work');
   const rest = sessions.filter((s) => !pinned.has(s.id) && keep(s)).sort((a, b) => b.activity - a.activity);
-  const quiet = (s) => filter === 'all' && kinds.get(s.id) === 'done' && now - s.activity > OLD;
+  // 사용자가 치운 세션은 새 활동이 생길 때까지 이전 세션 묶음에 둡니다.
+  const away = (s) => { const t = store.away?.[s.id]; if (!t) return false; if (s.activity > t) { delete store.away[s.id]; return false; } return true; };
+  const quiet = (s) => filter === 'all' && (away(s) || (kinds.get(s.id) === 'done' && now - s.activity > OLD));
   return { now, pins: pins.filter(keep), rest: rest.filter((s) => !quiet(s)), old: rest.filter(quiet), blue: count(isBlue), yellow: count((k) => k === 'need'), gray: count((k) => k === 'work'), arts: artifacts() };
 }
 function Pill(v) {
   return h('div', { class: 'pill' }, h('button', { class: 'pgo', type: 'button', 'aria-label': '상황판 펼치기', onclick: toggle, html: CLAWD }),
     v.blue ? countChip(v.blue, 'var(--blu)', '읽지 않은 세션') : null, v.yellow ? countChip(v.yellow, 'var(--yel)', '내 답이 필요한 세션') : null, v.gray ? countChip(v.gray, 'var(--gry)', '작업 중인 세션') : null,
     h('span', { class: 'grip', html: GRIP, style: 'display:flex' }));
+}
+// ───────── 오늘 계획 ─────────
+// ~/.claude-board/today-plan.json 을 읽어 보여 줍니다. 다른 도구가 이 파일을 쓰면 여기에 나타나고, 여기서 고친 것도 같은 파일에 적습니다.
+// 모양: { "date": "2026-12-30", "items": [ { "id": "1", "group": "회사 · 품목", "text": "할 일", "done": false } ] }
+const PLAN_FILE = '~/.claude-board/today-plan.json';
+let plan = { date: null, items: [] }, planKey = '', planFocus = false;
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function normPlan(j) {
+  const list = Array.isArray(j) ? j : Array.isArray(j?.items) ? j.items : [];
+  const str = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, n);
+  const items = list.map((it, i) => (it && typeof it === 'object' ? it : { text: it })).map((it, i) => ({ id: str(it.id, 40) || 'p' + i, group: str(it.group ?? it.company, 60), text: str(it.text ?? it.title, 240), done: it.done === true })).filter((it) => it.text);
+  return { date: /^\d{4}-\d{2}-\d{2}$/.test(j?.date || '') ? j.date : null, items: items.slice(0, 40) };
+}
+async function readPlan() {
+  if (demoMode || !fs) return;
+  let st; try { st = await fs.stat(PLAN_FILE); } catch { if (planKey) { planKey = ''; plan = { date: null, items: [] }; } return; }
+  const key = st.mtimeMs + ':' + st.size; if (key === planKey) return;
+  try { plan = normPlan(JSON.parse(await fs.readFile(PLAN_FILE, 'utf8'))); planKey = key; } catch { /* 쓰는 도중이면 다음에 다시 읽습니다 */ }
+}
+async function writePlan() {
+  if (demoMode || !fs) return;
+  try { await fs.mkdir('~/.claude-board', { recursive: true }); await fs.writeFile(PLAN_FILE, JSON.stringify(plan, null, 2), 'utf8'); const st = await fs.stat(PLAN_FILE); planKey = st.mtimeMs + ':' + st.size; }
+  catch (err) { toast('오늘 계획을 저장하지 못했습니다. ' + String(err?.message || err).slice(0, 80)); }
+}
+function addPlan(text) {
+  const lines = String(text).split(/\r?\n/).map((l) => l.replace(/^\s*(?:\d+[.)]|[-•·*])\s*/, '').trim()).filter(Boolean).slice(0, 20);
+  if (!lines.length) return;
+  if (plan.date !== today()) plan.date = today();
+  for (const l of lines) { const cut = l.indexOf(' | '); plan.items.push({ id: 'p' + Date.now().toString(36) + plan.items.length, group: cut > 0 ? l.slice(0, cut).trim().slice(0, 60) : '', text: (cut > 0 ? l.slice(cut + 3) : l).trim().slice(0, 240), done: false }); }
+  plan.items = plan.items.slice(0, 40); writePlan();
+}
+const CHECK = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg>';
+const CROSS = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
+function Plan() {
+  const open = store.planOpen !== false, done = plan.items.filter((i) => i.done).length;
+  const d = plan.date ? new Date(plan.date + 'T00:00:00') : new Date();
+  const redraw = () => { planFocus = false; renderQueued = false; render(); };
+  const input = h('input', { type: 'text', placeholder: '할 일 적고 Enter', maxlength: 240, 'aria-label': '오늘 계획에 할 일 추가',
+    onfocus: () => { planFocus = true; }, onblur: () => { planFocus = false; if (renderQueued) render(); },
+    onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing && input.value.trim()) { addPlan(input.value); redraw(); const next = document.querySelector('.padd input'); if (next) { next.focus(); planFocus = true; } } else if (e.key === 'Escape') input.blur(); },
+    onpaste: (e) => { const t = e.clipboardData?.getData('text') || ''; if (/\n/.test(t.trim())) { e.preventDefault(); addPlan(t); redraw(); } } });
+  return h('div', { class: 'plan' },
+    h('button', { class: 'phead', type: 'button', 'aria-expanded': String(open), onclick: () => { store.planOpen = !open; save(); redraw(); } },
+      h('span', {}, '오늘 계획'), h('span', { class: 'pdate' }, `${d.getMonth() + 1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]})`),
+      plan.items.length ? h('span', { class: 'pc' }, `${done}/${plan.items.length}`) : h('span', { class: 'pc' }), h('i', { html: CHEV, style: 'display:flex' })),
+    open ? h('div', { class: 'pbody' },
+      plan.items.map((it) => h('div', { class: 'pitem' + (it.done ? ' done' : '') },
+        h('button', { class: 'pchk', type: 'button', role: 'checkbox', 'aria-checked': String(it.done), 'aria-label': it.text, onclick: () => { it.done = !it.done; writePlan(); redraw(); } }, h('i', { html: CHECK })),
+        h('span', { class: 'ptext' }, it.group ? h('span', { class: 'gl' }, it.group) : null, it.text),
+        h('button', { class: 'pdel', type: 'button', 'aria-label': '이 할 일 지우기', title: '지우기', onclick: () => { plan.items = plan.items.filter((x) => x !== it); writePlan(); redraw(); } }, h('i', { html: CROSS, style: 'display:flex' })))),
+      h('div', { class: 'padd' }, input)) : null);
 }
 function Panel(v) {
   const tab = (key, label, inner) => h('button', { class: 'tab', type: 'button', 'aria-pressed': String(filter === key), 'aria-label': label, onclick: () => { filter = filter === key && key !== 'all' ? 'all' : key; render(); } }, h('span', {}, inner));
@@ -557,10 +687,11 @@ function Panel(v) {
   const list = h('div', { class: 'list', id: 'list' },
     v.rest.length || v.pins.length || v.old.length ? [v.rest.map((s) => Row(s, v.now)), older]
       : h('p', { class: 'empty' }, fatal || (filter === 'all' ? '최근 3일 동안 실행한 세션이 없습니다. Claude Code에서 세션을 시작하면 여기에 나타납니다.' : '여기에 해당하는 세션이 지금은 없습니다.')));
-  const arts = v.arts.length ? h('div', { class: 'arts' }, h('h2', {}, '아티팩트'),
-    v.arts.map((a) => h(desktop?.childProcess && !demoMode ? 'button' : 'a', { class: 'art' + (a.hot ? ' hot' : ''), ...(desktop?.childProcess && !demoMode ? { type: 'button' } : { href: demoMode ? null : a.url, target: '_blank', rel: 'noopener' }), onclick: (e) => openArtifact(a, e), oncontextmenu: (e) => artMenu(e, a) },
+  const Art = (a) => { const live = desktop?.childProcess && !demoMode; const el = h(live ? 'button' : 'a', { class: 'art' + (a.hot ? ' hot' : ''), draggable: 'false', ...(live ? { type: 'button' } : { href: demoMode ? null : a.url, target: '_blank', rel: 'noopener' }), onclick: (e) => openArtifact(a, e), oncontextmenu: (e) => artMenu(e, a), onpointerdown: (e) => startArtDrag(e, el, a), ondragstart: (e) => e.preventDefault() },
       h('span', { class: 'ic', html: DOC }, a.hot ? h('span', { class: 'dot', role: 'img', 'aria-label': '새로 고쳐짐' }) : null),
-      h('span', { class: 'nm' }, a.title || '아티팩트 ' + a.url.slice(-6)), h('span', { class: 'time' }, when(a.ts, v.now))))) : null;
+      h('span', { class: 'nm' }, a.title || '아티팩트 ' + a.url.slice(-6)), h('span', { class: 'time' }, when(a.ts, v.now))); return el; };
+  const pinA = v.arts.filter((a) => a.pinned);
+  const arts = v.arts.length ? h('div', { class: 'arts' }, h('h2', {}, '아티팩트'), h('div', { class: 'azone' + (pinA.length ? ' has' : ''), id: 'azone' }, pinA.map(Art)), v.arts.filter((a) => !a.pinned).map(Art)) : null;
   return h('div', { class: 'panel' },
     h('div', { class: 'top', oncontextmenu: appMenu },
       h('button', { class: 'clawd', type: 'button', 'aria-label': '상황판 접기', html: CLAWD, onclick: toggle }),
@@ -570,12 +701,12 @@ function Panel(v) {
       tab('work', `작업 중인 세션 ${v.gray}개`, [cdot('var(--gry)'), v.gray]),
       h('div', { class: 'fill' }),
       demoMode ? null : h('button', { class: 'more', type: 'button', 'aria-label': '메뉴', title: '메뉴', html: MORE, onclick: appMenu })),
-    zone, list, arts, toastText ? h('div', { class: 'toast', role: 'status' }, h('span', {}, toastText), (toastAct || []).map((a, i) => h('button', { type: 'button', class: i ? 'sub' : '', onclick: () => { toastText = ''; toastAct = null; clearTimeout(toastTimer); render(); a.run(); } }, a.label))) : null,
+    zone, list, Plan(), arts, toastText ? h('div', { class: 'toast', role: 'status' }, h('span', {}, toastText), (toastAct || []).map((a, i) => h('button', { type: 'button', class: i ? 'sub' : '', onclick: () => { toastText = ''; toastAct = null; clearTimeout(toastTimer); render(); a.run(); } }, a.label))) : null,
     demoMode ? null : ['b', 'l', 'bl'].map((edge) => h('div', { class: 'rz rz-' + edge, onpointerdown: (e) => startResize(e, edge), ondblclick: () => { store.size = null; save(); applySize(); render(); } })));
 }
 let mount = root, lastView = null;
 function render() {
-  if (dragging || resizing || (editing && document.querySelector('.edit input'))) { renderQueued = true; return; }
+  if (dragging || resizing || planFocus || (editing && document.querySelector('.edit input'))) { renderQueued = true; return; }
   const v = lastView = view();
   const scroll = document.getElementById('list')?.scrollTop || 0;
   const focusId = document.activeElement?.closest?.('.row')?.dataset.id; const focusSide = document.activeElement?.classList?.contains('side');
@@ -716,6 +847,7 @@ async function openLogin() {
 // 아티팩트는 브라우저 대신 Claude 앱으로 넘깁니다(claude:// 주소). 주소 모양이 정해진 것과 다르면 평소처럼 브라우저로 엽니다.
 const ART_LINK = /^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+$/;
 function openArtifact(a, e) {
+  if (Date.now() - lastClickBlock < 250) { e.preventDefault(); return; }
   store.artSeen[a.url] = Date.now(); save(); setTimeout(render, 50);
   if (demoMode || !desktop?.childProcess || !ART_LINK.test(a.url)) return;
   e.preventDefault();
@@ -727,7 +859,11 @@ function openArtifact(a, e) {
 function artMenu(e, a) {
   if (!desktop?.Menu || !ART_LINK.test(a.url)) return;
   e.preventDefault();
-  desktop.Menu.popup([{ label: '브라우저에서 열기', href: a.url }]).catch(() => {});
+  desktop.Menu.popup([
+    { label: a.pinned ? '고정 해제' : '맨 위에 고정', click: () => { setArt(a, a.pinned ? 'unpin' : 'pin'); render(); } },
+    { label: '목록에서 치우기', click: () => { setArt(a, 'gone'); render(); } },
+    { type: 'separator' },
+    { label: '브라우저에서 열기', href: a.url }]).catch(() => {});
 }
 // 줄이 자리를 옮길 때 이전 자리에서 새 자리로 미끄러지게 합니다. 옮긴 줄은 떠 있는 복제본이 날아가 앉습니다.
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -763,8 +899,13 @@ function movePin(id, index) {
   setPin(id, index); render(); settle(snap, id, from, index != null);
 }
 function setPin(id, index) {
-  store.pins = store.pins.filter((p) => p !== id);
+  store.pins = store.pins.filter((p) => p !== id); if (index != null && store.away) delete store.away[id];
   if (index != null) store.pins.splice(Math.max(0, Math.min(index, store.pins.length)), 0, id);
+  save();
+}
+function sendAway(id, on = true) {
+  if (on) { (store.away ||= {})[id] = Date.now(); store.pins = store.pins.filter((p) => p !== id); store.seen[id] = Date.now(); delete store.flags[id]; }
+  else if (store.away) delete store.away[id];
   save();
 }
 function toggleFlag(id) {
@@ -802,6 +943,8 @@ async function rowMenu(e, id) {
     { label: pinned ? '고정 해제' : '맨 위에 고정', click: () => movePin(id, pinned ? null : 0) },
     { label: store.flags[id] ? '읽음으로 표시' : '읽지 않음으로 표시', click: () => { toggleFlag(id); render(); } },
     { type: 'separator' },
+    { label: store.away?.[id] ? '목록으로 되돌리기' : '이전 세션으로 치우기', click: () => { sendAway(id, !store.away?.[id]); render(); } },
+    { type: 'separator' },
     { label: '세션 이름 바꾸기', click: () => startEdit(id, 'name') },
     { label: '묶음 이름 바꾸기', click: () => startEdit(id, 'label') },
     { label: '이 묶음 숨기기', click: () => { const vm = sessions.find((x) => x.id === id); if (!vm?.groupKey) return; store.hidden[vm.groupKey] = true; sessions = sessions.filter((x) => x.groupKey !== vm.groupKey); save(); render(); } },
@@ -812,7 +955,7 @@ function startDrag(e, row, id) {
   const pinned = store.pins.includes(id);
   const rowin = row.querySelector('.rowin'), strip = row.querySelector('.strip');
   const x0 = e.clientX, y0 = e.clientY; const r0 = row.getBoundingClientRect();
-  let mode = null, armed = false, float = null, slot = null, target = null, index = 0;
+  let mode = null, armed = false, float = null, slot = null, target = null, index = 0, fold = null;
   const zone = document.getElementById('zone');
   const others = () => [...zone.querySelectorAll('.row')].filter((r) => r !== row);
   const move = (ev) => {
@@ -825,6 +968,11 @@ function startDrag(e, row, id) {
         float = h('div', { class: 'float' }, row.cloneNode(true)); float.firstChild.classList.remove('drag');
         float.style.cssText = `left:${r0.left + 6}px;top:${r0.top}px;width:${r0.width - 12}px`;
         document.body.append(float); row.classList.add('ghost');
+        const listEl = document.getElementById('list'), have = listEl.querySelector('.fold');
+        if (!have || !(have.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)) { // 이미 이전 세션에 있는 줄은 치울 곳이 필요 없습니다
+          fold = have || listEl.appendChild(h('div', { class: 'fold' }, h('span', {}, '')));
+          fold.classList.add('drop'); fold.querySelector('span').textContent = '여기에 놓으면 이전 세션으로 치웁니다';
+        }
         if (!pinned) { // 끌기 시작하면 섬이 한 칸 자라며 놓을 자리를 보여 줍니다
           slot = h('div', { class: 'slot' }, h('div')); zone.append(slot); zone.classList.add('open');
           requestAnimationFrame(() => slot.classList.add('open'));
@@ -840,6 +988,9 @@ function startDrag(e, row, id) {
     float.style.top = r0.top + dy + 'px';
     const zr = zone.getBoundingClientRect(); const mid = r0.top + dy + 28;
     const list = others(); const at = Math.max(0, Math.min(list.length, Math.round((mid - zr.top - 28) / 56)));
+    const fr = fold?.getBoundingClientRect(), onFold = !!fr && mid > fr.top - 8 && mid < fr.bottom + 12;
+    fold?.classList.toggle('over', onFold); float.classList.toggle('bye', onFold);
+    if (onFold) { target = 'away'; zone.classList.remove('over'); if (pinned) row.classList.add('gone'); return; }
     if (pinned) {
       const out = mid > zr.bottom + 12;
       target = out ? 'unpin' : 'pin'; row.classList.toggle('gone', out);
@@ -862,9 +1013,11 @@ function startDrag(e, row, id) {
       return;
     }
     const from = float.getBoundingClientRect(), snap = snapshot();
-    const pin = !cancelled && target === 'pin';
-    if (pin) setPin(id, index); else if (!cancelled && target === 'unpin') setPin(id, null);
-    float.remove(); dragging = false; renderQueued = false;
+    const pin = !cancelled && target === 'pin', away = !cancelled && target === 'away';
+    if (pin) setPin(id, index); else if (away) sendAway(id); else if (!cancelled && target === 'unpin') setPin(id, null);
+    if (away && !calm()) { const fr = fold.getBoundingClientRect(), a = float.animate([{ transform: 'none', opacity: .4 }, { transform: `translateY(${fr.top - from.top}px) scale(.94)`, opacity: 0 }], { duration: 190, easing: 'ease-in' }); const gone = float; a.onfinish = a.oncancel = () => gone.remove(); }
+    else float.remove();
+    dragging = false; renderQueued = false;
     render(); settle(snap, id, from, pin && !pinned);
   };
   const up = (ev) => finish(ev, false), cancel = (ev) => finish(ev, true);
@@ -880,7 +1033,7 @@ const winInfo = {}; // 진단 파일에 적을 창 관련 기록
 function wantSize(v) {
   if (store.collapsed) { const p = document.querySelector('.pill'); return { width: Math.ceil(p?.getBoundingClientRect().width || 150) + 2, height: 46 }; }
   const rows = v.rest.length + (showOld ? v.old.length : 0);
-  const natural = 52 + v.pins.length * 56 + (v.pins.length ? 8 : 0) + rows * 56 + (v.old.length ? 44 : 0) + (rows || v.pins.length || v.old.length ? 0 : 84) + (v.arts.length ? 15 + 30 + v.arts.length * 44 : 0) + 2;
+  const natural = 52 + v.pins.length * 56 + (v.pins.length ? 8 : 0) + rows * 56 + (v.old.length ? 44 : 0) + (rows || v.pins.length || v.old.length ? 0 : 84) + (v.arts.length ? 15 + 30 + v.arts.length * 44 + (v.arts.some((a) => a.pinned) ? 4 : 0) : 0) + 45 + (document.querySelector('.pbody')?.scrollHeight || 0) + 2;
   const top = (window.screen?.availHeight || 800) - 24;
   return { width: store.size?.w || 360, height: Math.max(140, Math.min(store.size?.h || natural, top)) };
 }
@@ -988,6 +1141,7 @@ async function appMenu(e) {
   if (!desktop?.Menu) return; e.preventDefault();
   desktop.Menu.popup([
     { label: store.showAuto ? '예약 실행 세션 숨기기' : '예약 실행 세션도 보이기', click: () => { store.showAuto = !store.showAuto; save(); scanAt = 0; tick(); } },
+    { label: '치운 세션과 아티팩트 다시 보이기', enabled: Object.keys(store.away || {}).length + Object.keys(store.artGone || {}).length > 0, click: () => { store.away = {}; store.artGone = {}; save(); render(); } },
     { label: '숨긴 묶음 모두 보이기', enabled: Object.keys(store.hidden || {}).length > 0, click: () => { store.hidden = {}; save(); tick(); } },
     { type: 'separator' },
     { label: store.openWay && store.openWay !== 'none' ? '세션 바로가기의 다른 방법 시험' : '세션 바로가기 방법 시험', enabled: sessions.some((x) => live.get(x.id)?.entrypoint === 'claude-desktop'), click: () => { const t = sessions.find((x) => live.get(x.id)?.entrypoint === 'claude-desktop'); if (!t) return; const at = linkWays(live.get(t.id)).findIndex((w) => w.key === store.openWay); probeWays(t.id, at >= 0 && at + 1 < linkWays(live.get(t.id)).length ? at + 1 : 0); } },
@@ -1041,6 +1195,7 @@ async function diagnose() {
       if (found) { try { const st = await fs.stat(found); if (st.size < 2 * 1024 * 1024) { const j = JSON.parse(await fs.readFile(found, 'utf8')); out.push(`  ${d.name} 파일 자리: 깊이 ${depth}, 이름꼴 ${found.split('/').pop().replace(/[0-9a-f]{8}-[0-9a-f-]{27}/i, '<uuid>')}`, `  ${d.name} 항목과 값의 모양: ${Object.entries(j).slice(0, 40).map(([k, v]) => `${k}=${typeof v === 'string' && /title|name|prompt|summary|message|text|mail|user|label|desc/i.test(k) ? `글 ${v.length}자` : shapeOf(v)}`).join(', ')}`); } } catch (err) { out.push(`  ${d.name} 읽기 실패: ${String(err?.message || err).slice(0, 60)}`); } }
     }
   }
+  out.push(`오늘 계획: 파일 ${planKey ? '있음' : '없음'}, 항목 ${plan.items.length}개, 치운 세션 ${Object.keys(store.away || {}).length}개, 치운 아티팩트 ${Object.keys(store.artGone || {}).length}개, 고정한 아티팩트 ${(store.artPins || []).length}개`);
   out.push('[읽기]', `큰 기록(3MB 초과): ${[...files.entries()].filter(([id, f]) => sessions.some((x) => x.id === id) && f.size > BIG).length}개, 화면에 올린 기록 합계 ${Math.round([...files.entries()].filter(([id]) => sessions.some((x) => x.id === id)).reduce((a, [, f]) => a + f.size, 0) / 1048576)}MB, 읽기 실패 ${[...sums.values()].filter((v) => v.failed).length}개 ${[...new Set([...sums.values()].filter((v) => v.failed).map((v) => v.err))].slice(0, 3).join(' | ')}`);
   out.push('[세션]', `등록된 실행 중 세션: ${live.size}`, `바로가기 방법: 저장=${store.openWay ?? '-'} 시험=${probeLog || '-'}`);
   { const hosts = [...live.values()].map((L) => L.hostSessionId).filter(Boolean); out.push(`hostSessionId: ${hosts.length}개 중 서로 다른 것 ${new Set(hosts).size}개`); }
@@ -1069,7 +1224,7 @@ async function tick() {
   if (ticking) return; ticking = true;
   try {
     const now = Date.now();
-    const okLive = await readLive();
+    const okLive = await readLive(); await readPlan();
     if (now - scanAt > 60000 || [...live.keys()].some((id) => !files.has(id))) { const err = await scanFiles(); scanAt = now; fatal = err && !okLive ? `Claude Code 기록 폴더(~/.claude)를 읽지 못했습니다. ${err.slice(0, 80)}` : null; }
     else await restatLive();
     if (!sums.size) { sessions = build(now); render(); } // 첫 화면은 제목 없이 먼저 띄웁니다
@@ -1120,6 +1275,7 @@ function startDemo(installState) {
   document.body.classList.add('demo');
   const now = Date.now(), m = (n) => now - n * MIN;
   demoMode = true; Object.assign(store, fresh(), { baseline: now - 20 * 60 * MIN, pins: ['d1', 'd2'] });
+  plan = { date: today(), items: [{ id: 'a', group: '가나메디', text: '보완 답변 초안 보내기', done: true }, { id: 'b', group: '다라덴탈', text: '변경 신청서 확인하고 답하기', done: false }, { id: 'c', group: '사내', text: '세금계산서 발행하고 입금 확인', done: false }] };
   const art = (id, title, ts) => ({ url: 'https://claude.ai/artifact/' + id, title, ts });
   sessions = [
     { id: 'd1', folder: '가나메디', groupKey: '가나메디', title: '시장 조사 보고서', state: 'idle', preview: '창고 요건은 기관에 질의하기로 했습니다', ask: false, activity: m(1500), doneAt: m(1500), arts: [] },
